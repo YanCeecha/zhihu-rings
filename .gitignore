@@ -14,3 +14,13 @@ feishu.html
 zhihu-cli-skill.zip
 kanshan.zip
 skill/
+
+# 本地调试产物
+ring*.json
+zs.json
+quota.json
+duel.json
+poster.svg
+dom.html
+docs-*.html
+shot-*.png
