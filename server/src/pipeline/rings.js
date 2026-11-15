@@ -427,6 +427,15 @@ export async function buildRings({ client, topic, onEvent = () => {}, source = "
     .sort((a, b) => b.votes - a.votes)
     .slice(0, 160);
 
+  // 站内占比过低时如实提示：结论更多来自站外内容，不是「知乎共识」
+  const zhihuCount = allItems.filter((entry) => entry.source === "zhihu").length;
+  const zhihuShare = allItems.length ? zhihuCount / allItems.length : 0;
+  if (zhihuShare < 0.2 && allItems.length > 20) {
+    collected.warnings.push(
+      `这个话题的知乎站内样本只占 ${Math.round(zhihuShare * 100)}%，年轮更多反映站外讨论，建议换一个更具体的说法`
+    );
+  }
+
   const result = {
     topic,
     fromYear: years[0]?.year ?? null,

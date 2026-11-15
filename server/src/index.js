@@ -8,6 +8,19 @@ import { createMockClient } from "./zhihu/mock.js";
 import { buildRings } from "./pipeline/rings.js";
 import { synthesizeDuel } from "./pipeline/llm.js";
 import { renderPoster } from "./pipeline/poster.js";
+import {
+  SESSION_COOKIE,
+  createSession,
+  destroySession,
+  exchangeCode,
+  fetchProfile,
+  getSession,
+  oauthConfigured,
+  oauthStatus,
+  sessionCount,
+  startAuthorization,
+  verifyState
+} from "./auth/zhihu-oauth.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -225,6 +238,107 @@ function flattenEvidence(ring) {  const list = [];
   }
   return list.slice(0, 6);
 }
+
+// ===== 知乎 OAuth 登录 =====
+
+function readCookie(req, name) {
+  const header = req.headers.cookie ?? "";
+  for (const part of header.split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return decodeURIComponent(rest.join("="));
+  }
+  return "";
+}
+
+function isSecure(req) {
+  return req.secure || String(req.headers["x-forwarded-proto"] ?? "").includes("https");
+}
+
+function setSessionCookie(res, req, sid) {
+  const attributes = [
+    `${SESSION_COOKIE}=${sid}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${60 * 60 * 12}`
+  ];
+  if (isSecure(req)) attributes.push("Secure");
+  res.setHeader("Set-Cookie", attributes.join("; "));
+}
+
+function clearSessionCookie(res, req) {
+  const attributes = [`${SESSION_COOKIE}=`, "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=0"];
+  if (isSecure(req)) attributes.push("Secure");
+  res.setHeader("Set-Cookie", attributes.join("; "));
+}
+
+app.get("/api/auth/status", (req, res) => {
+  const session = getSession(readCookie(req, SESSION_COOKIE));
+  res.json({
+    ...oauthStatus(),
+    loggedIn: Boolean(session),
+    user: session?.user ?? null,
+    sessions: sessionCount()
+  });
+});
+
+app.get("/api/auth/zhihu/start", (req, res) => {
+  if (!oauthConfigured() && !config.oauth.mock) {
+    res.status(503).json({
+      error: "OAUTH_NOT_CONFIGURED",
+      message: "知乎 OAuth 凭证尚未配置（项目创建后由赛事页面分配 App ID / App Key）"
+    });
+    return;
+  }
+  res.redirect(startAuthorization());
+});
+
+// 仅在 OAUTH_MOCK=1 时可用：模拟知乎授权页把用户送回调
+app.get("/api/auth/zhihu/mock-authorize", (req, res) => {
+  if (!config.oauth.mock) {
+    res.status(404).end();
+    return;
+  }
+  const state = String(req.query.state ?? "");
+  const separator = config.oauth.redirectUri.includes("?") ? "&" : "?";
+  res.redirect(`${config.oauth.redirectUri}${separator}authorization_code=mock-code&state=${encodeURIComponent(state)}`);
+});
+
+app.get("/api/auth/zhihu/callback", async (req, res) => {
+  const code = String(req.query.authorization_code ?? req.query.code ?? "");
+  const state = String(req.query.state ?? "");
+
+  if (!oauthConfigured() && !config.oauth.mock) {
+    res.status(503).json({ error: "OAUTH_NOT_CONFIGURED", message: "知乎 OAuth 凭证尚未配置" });
+    return;
+  }
+  if (!code) {
+    res.redirect("/?login=failed&reason=no_code");
+    return;
+  }
+  const stateCheck = verifyState(state);
+  if (!stateCheck.ok) {
+    res.redirect("/?login=failed&reason=bad_state");
+    return;
+  }
+
+  try {
+    const token = await exchangeCode(code);
+    const profile = await fetchProfile(token.access_token);
+    const sid = createSession({ token: token.access_token, profile });
+    setSessionCookie(res, req, sid);
+    res.redirect("/?login=ok");
+  } catch (error) {
+    log("oauth failed", error?.message);
+    res.redirect(`/?login=failed&reason=${encodeURIComponent(error?.message ?? "unknown")}`);
+  }
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  destroySession(readCookie(req, SESSION_COOKIE));
+  clearSessionCookie(res, req);
+  res.json({ ok: true });
+});
 
 // ===== 静态资源与 SPA 回退 =====
 const distDir = config.webDist;

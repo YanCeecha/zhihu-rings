@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="38%" r="78%">
+      <stop offset="0%" stop-color="#1a1408"/>
+      <stop offset="58%" stop-color="#0b0c10"/>
+      <stop offset="100%" stop-color="#070809"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="rgba(232,176,75,0.22)"/>
+      <stop offset="100%" stop-color="rgba(232,176,75,0)"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+
+  <g transform="translate(880, 315)">
+    <circle r="250" fill="url(#halo)"/>
+    <g fill="none" stroke-linecap="butt">
+      <circle r="70" stroke="rgba(255,255,255,0.10)" stroke-width="16"/>
+      <circle r="70" stroke="#D9A24C" stroke-width="16" stroke-dasharray="300 140"/>
+      <circle r="100" stroke="rgba(255,255,255,0.10)" stroke-width="16"/>
+      <circle r="100" stroke="#5C8A98" stroke-width="16" stroke-dasharray="380 248" transform="rotate(28)"/>
+      <circle r="130" stroke="rgba(255,255,255,0.10)" stroke-width="16"/>
+      <circle r="130" stroke="#B95B42" stroke-width="16" stroke-dasharray="520 297" transform="rotate(-14)"/>
+      <circle r="160" stroke="rgba(255,255,255,0.10)" stroke-width="16"/>
+      <circle r="160" stroke="#D9A24C" stroke-width="16" stroke-dasharray="620 385" transform="rotate(96)"/>
+      <circle r="190" stroke="rgba(255,255,255,0.10)" stroke-width="16"/>
+      <circle r="190" stroke="#5C8A98" stroke-width="16" stroke-dasharray="740 454" transform="rotate(210)"/>
+    </g>
+    <circle r="46" fill="rgba(8,9,12,0.9)" stroke="rgba(255,255,255,0.1)"/>
+    <text x="0" y="10" text-anchor="middle" font-size="26" fill="#E8B04B" font-family="'Songti SC',serif" font-weight="600">10</text>
+    <text x="0" y="30" text-anchor="middle" font-size="12" fill="rgba(244,239,230,0.5)" font-family="'PingFang SC',sans-serif">年</text>
+  </g>
+
+  <g font-family="'Songti SC','Noto Serif SC',serif">
+    <text x="84" y="190" font-size="30" fill="rgba(232,176,75,0.9)" letter-spacing="4">知乎黑客松 S3 · AI × 知识与探索</text>
+    <text x="84" y="286" font-size="76" fill="#F4EFE6" letter-spacing="2">知乎年轮</text>
+    <text x="84" y="366" font-size="44" fill="#E8B04B" letter-spacing="1">一个问题，十年答案</text>
+    <text x="84" y="452" font-size="22" fill="rgba(244,239,230,0.55)" font-family="'PingFang SC',sans-serif">把知乎十年的真实回答按年份切开，看见共识如何迁移</text>
+    <text x="84" y="492" font-size="22" fill="rgba(244,239,230,0.35)" font-family="'PingFang SC',sans-serif">也让十年前的知乎与今天当场对质</text>
+  </g>
+
+  <g transform="translate(84, 548)">
+    <circle cx="12" cy="-6" r="11" fill="none" stroke="rgba(232,176,75,0.5)" stroke-width="1.4"/>
+    <circle cx="12" cy="-6" r="6" fill="none" stroke="#E8B04B" stroke-width="2"/>
+    <circle cx="12" cy="-6" r="2.4" fill="#E8B04B"/>
+    <text x="34" y="0" font-size="17" fill="rgba(244,239,230,0.45)" letter-spacing="4" font-family="'PingFang SC',sans-serif">ZHIHU RINGS · 湾区共创季</text>
+  </g>
+</svg>

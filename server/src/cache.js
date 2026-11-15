@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { config } from "./config.js";
 
 const memory = new Map();
+const inflight = new Map();
 
 function keyOf(namespace, payload) {
   const hash = crypto
@@ -39,7 +40,16 @@ export async function cached(namespace, payload, producer, { ttlMs = config.cach
     /* 无缓存，继续生成 */
   }
 
-  const value = await producer();
+  const value = await (async () => {
+    // 同一个 key 正在生成时，后来的请求直接复用同一个 Promise，避免重复消耗接口额度
+    if (inflight.has(key)) return inflight.get(key);
+    const promise = Promise.resolve()
+      .then(producer)
+      .finally(() => inflight.delete(key));
+    inflight.set(key, promise);
+    return promise;
+  })();
+
   const record = { key, expiresAt: now + ttlMs, createdAt: now, value };
   memory.set(key, record);
   try {

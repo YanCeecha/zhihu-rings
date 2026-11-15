@@ -34,7 +34,9 @@ export const config = {
   oauth: {
     appId: (process.env.ZHIHU_OAUTH_APP_ID || "").trim(),
     appKey: (process.env.ZHIHU_OAUTH_APP_KEY || "").trim(),
-    redirectUri: process.env.ZHIHU_OAUTH_REDIRECT_URI || "http://127.0.0.1:8787/api/auth/zhihu/callback"
+    redirectUri: process.env.ZHIHU_OAUTH_REDIRECT_URI || "http://127.0.0.1:8787/api/auth/zhihu/callback",
+    // 本地联调：跳过知乎授权页，验证会话与页面逻辑（绝不在生产开启）
+    mock: bool(process.env.OAUTH_MOCK, false)
   }
 };
 

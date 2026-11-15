@@ -6,6 +6,8 @@ import DetailPanel from "./components/DetailPanel";
 import Timeline from "./components/Timeline";
 import DuelModal from "./components/DuelModal";
 import ShareCard from "./components/ShareCard";
+import AuthButton from "./components/AuthButton";
+import type { AuthState } from "./components/AuthButton";
 import type { ProgressEvent, RingResult, TopicGroup } from "./types";
 
 function describe(event: ProgressEvent): string | null {
@@ -49,6 +51,24 @@ export default function App() {
   const [selectedStance, setSelectedStance] = useState<string | null>(null);
   const [duelOpen, setDuelOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [auth, setAuth] = useState<AuthState | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("login") === "failed") setNotice("知乎登录没有完成，可以再试一次。");
+    if (params.get("login") === "ok") setNotice("已用知乎账号登录。");
+    fetch("/api/auth/status")
+      .then((response) => response.json())
+      .then(setAuth)
+      .catch(() => setAuth(null));
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     fetchTopics().then(setTopics).catch(() => setTopics(null));
@@ -106,17 +126,24 @@ export default function App() {
     <div className={`app view-${view}`}>
       <div className="app-grain" aria-hidden="true" />
 
+      {notice && <div className="toast">{notice}</div>}
+
       {view === "landing" && (
-        <Landing
-          value={input}
-          onChange={setInput}
-          onSubmit={run}
-          topics={topics}
-          loading={loading}
-          progress={progress}
-          error={error}
-          dataSource={health?.dataSource}
-        />
+        <>
+          <div className="auth-slot">
+            <AuthButton auth={auth} onChange={setAuth} />
+          </div>
+          <Landing
+            value={input}
+            onChange={setInput}
+            onSubmit={run}
+            topics={topics}
+            loading={loading}
+            progress={progress}
+            error={error}
+            dataSource={health?.dataSource}
+          />
+        </>
       )}
 
       {view === "rings" && result && currentYear && (
@@ -144,6 +171,7 @@ export default function App() {
             </div>
 
             <div className="topbar-right">
+              <AuthButton auth={auth} onChange={setAuth} />
               <span className={`source-badge ${result.meta.source}`}>
                 <i />
                 {result.meta.source === "live" ? "真实接口" : "演示样本"}
