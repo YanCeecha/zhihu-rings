@@ -125,7 +125,7 @@ export function createHttpClient({ accessSecret = config.accessSecret, timeoutMs
               status: 429,
               endpoint
             });
-            await new Promise((resolve) => setTimeout(resolve, 6000 * (attempt + 1)));
+            await new Promise((resolve) => setTimeout(resolve, 4000 * (attempt + 1)));
             continue;
           }
           throw new ZhihuApiError(`知乎接口 HTTP ${response.status}${detail ? `：${detail}` : ""}`, {
@@ -208,7 +208,7 @@ export function createHttpClient({ accessSecret = config.accessSecret, timeoutMs
         body: { model, messages, stream },
         // 直答是生成型接口，长上下文下需要更宽的等待窗口；限流时退避重试
         timeout: 120000,
-        retries: 2
+        retries: 1
       });
     },
 

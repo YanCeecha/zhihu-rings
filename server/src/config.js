@@ -24,6 +24,10 @@ export const config = {
   zhidaModel: process.env.ZHIDA_MODEL || "zhida-fast-1p5",
   // 跨时空对质输出较短、更看重表达质量，默认用 thinking 档
   zhidaDuelModel: process.env.ZHIDA_DUEL_MODEL || "zhida-thinking-1p5",
+  // 直答单次请求覆盖的年数：太长会触发服务端兜底（返回与话题无关的内容）
+  synthesisChunk: Number(process.env.SYNTHESIS_CHUNK || 5),
+  // 直答提炼的总时间预算（毫秒），超时后剩余年份走规则综合
+  synthesisDeadlineMs: Number(process.env.SYNTHESIS_DEADLINE_MS || 45000),
   cacheDir: path.resolve(rootDir, process.env.CACHE_DIR || ".cache"),
   cacheTtlMs: Number(process.env.CACHE_TTL_MS || 1000 * 60 * 60 * 8),
   verbose: bool(process.env.VERBOSE, false),

@@ -97,6 +97,9 @@ async function generateRings({ topic, onEvent }) {
   }
 }
 
+// 管线逻辑变化时提升版本号，自动让旧缓存失效
+const RINGS_VERSION = 7;
+
 app.get("/api/rings", rateLimit({ max: 40 }), async (req, res) => {
   const rawTopic = String(req.query.topic ?? "").trim();
   const topic = rawTopic.slice(0, 40);
@@ -109,7 +112,7 @@ app.get("/api/rings", rateLimit({ max: 40 }), async (req, res) => {
 
   if (!stream) {
     try {
-      const { value, cache } = await cached("rings", { topic, source: config.dataSource }, () =>
+      const { value, cache } = await cached("rings", { topic, source: config.dataSource, v: RINGS_VERSION }, () =>
         generateRings({ topic, onEvent: () => {} })
       );
       res.json({ ...value, cache });
@@ -131,7 +134,7 @@ app.get("/api/rings", rateLimit({ max: 40 }), async (req, res) => {
   const heartbeat = setInterval(() => send({ type: "ping", at: Date.now() }), 15000);
 
   try {
-    const { value, cache } = await cached("rings", { topic, source: config.dataSource }, () =>
+    const { value, cache } = await cached("rings", { topic, source: config.dataSource, v: RINGS_VERSION }, () =>
       generateRings({ topic, onEvent: (event) => send({ type: "progress", ...event }) })
     );
     send({ type: "result", cache, data: value });
@@ -155,7 +158,7 @@ app.get("/api/duel", rateLimit({ max: 60 }), async (req, res) => {
   }
 
   try {
-    const { value } = await cached("rings", { topic, source: config.dataSource }, () =>
+    const { value } = await cached("rings", { topic, source: config.dataSource, v: RINGS_VERSION }, () =>
       generateRings({ topic, onEvent: () => {} })
     );
     const ringA = value.years.find((year) => year.year === yearA);
@@ -202,7 +205,7 @@ app.get("/api/poster", rateLimit({ max: 120 }), async (req, res) => {
     return;
   }
   try {
-    const { value } = await cached("rings", { topic, source: config.dataSource }, () =>
+    const { value } = await cached("rings", { topic, source: config.dataSource, v: RINGS_VERSION }, () =>
       generateRings({ topic, onEvent: () => {} })
     );
     const svg = renderPoster({ result: value, year: Number.isFinite(year) ? year : value.toYear });

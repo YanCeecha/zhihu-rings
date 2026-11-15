@@ -60,6 +60,37 @@ function dedupe(items) {
   return output;
 }
 
+/**
+ * 话题相关性打分的词表：英文按单词、中文按 3 字滑窗。
+ * 搜索接口对宽泛话题（如「在大湾区买房」）会混进「海南湾区」这类噪声，
+ * 用词表给每年内部排序，让那一年的「主流答案」更贴题（不做硬过滤，避免误杀）。
+ */
+function gramsFor(topic) {
+  const grams = new Set();
+  const lower = String(topic).toLowerCase();
+  for (const word of lower.match(/[a-z][a-z0-9+#.]{1,}/g) ?? []) {
+    if (word.length >= 2) grams.add(word);
+  }
+  for (const run of lower.match(/[\u4e00-\u9fa5]+/g) ?? []) {
+    if (run.length <= 3) {
+      grams.add(run);
+      continue;
+    }
+    for (let index = 0; index + 3 <= run.length; index += 1) grams.add(run.slice(index, index + 3));
+  }
+  return [...grams];
+}
+
+function relevanceOf(entry, grams) {
+  if (!grams.length) return 0;
+  const text = `${entry.title} ${entry.excerpt}`.toLowerCase();
+  let score = 0;
+  for (const gram of grams) {
+    if (text.includes(gram)) score += 1;
+  }
+  return score;
+}
+
 function firstSentence(text, max = 90) {
   const cleaned = String(text ?? "").trim();
   const match = cleaned.match(/^[^。！？!?]+[。！？!?]?/);
@@ -74,18 +105,21 @@ function entropyConsensus(shares) {
   return Math.round(Math.max(6, Math.min(98, (1 - entropy / maxEntropy) * 100)));
 }
 
-export function bucketByYear(items) {
+export function bucketByYear(items, topic = "") {
+  const grams = gramsFor(topic);
   const map = new Map();
   for (const entry of items) {
     const year = yearOf(entry);
     if (!year) continue;
+    entry.relevance = relevanceOf(entry, grams);
     if (!map.has(year)) map.set(year, []);
     map.get(year).push(entry);
   }
   const buckets = [...map.entries()]
     .map(([year, list]) => ({
       year,
-      items: list.sort((a, b) => b.votes - a.votes)
+      // 先看是否贴题，再看热度：避免宽泛话题下「当年最被认可的答案」跑题
+      items: list.sort((a, b) => b.relevance - a.relevance || b.votes - a.votes || (b.ranking ?? 0) - (a.ranking ?? 0))
     }))
     .sort((a, b) => a.year - b.year);
 
@@ -219,7 +253,7 @@ async function runWithConcurrency(factories, limit = 5) {
 }
 
 /** 覆盖最近 N 年：年轮靠「逐年在时间窗口里检索」才能拿到真实的历史声音 */
-const COLLECT_YEARS = 13;
+const COLLECT_YEARS = 10;
 
 function collectYears() {
   const current = new Date().getFullYear();
@@ -319,9 +353,20 @@ function mergeAiYears({ aiYears, buckets, allItems }) {
   });
 }
 
+/** 直答按年分批时不再产出全局总述，这里用首尾年份的主张拼出一句可读的轨迹描述 */
+function composeSummary(years, turningPoints) {
+  if (years.length <= 1) return "这个话题在现有的时间切片里样本还太少，暂不足以画出共识迁移。";
+  const first = years[0];
+  const last = years[years.length - 1];
+  const years_ = turningPoints.map((point) => point.year);
+  return `从 ${first.year} 年的「${first.headline}」到 ${last.year} 年的「${last.headline}」，共识度从 ${first.consensus} 变为 ${last.consensus}${
+    years_.length ? `；其中 ${years_.join("、")} 年的转向最值得看。` : "；讨论整体保持稳定。"
+  }`;
+}
+
 export async function buildRings({ client, topic, onEvent = () => {}, source = "live" }) {
   const collected = await collect({ client, topic, onEvent });
-  const buckets = bucketByYear(collected.items);
+  const buckets = bucketByYear(collected.items, topic);
 
   if (!buckets.length) {
     const error = new Error("没有采集到带时间的内容，暂时无法生成年轮");
@@ -341,10 +386,13 @@ export async function buildRings({ client, topic, onEvent = () => {}, source = "
       const ai = await synthesizeRings({ client, topic, buckets, onEvent });
       if (ai) {
         synthesis = {
-          summary: ai.summary || rule.summary,
+          summary: ai.summary || "",
           years: mergeAiYears({ aiYears: ai.years, buckets, allItems }),
           turningPoints: (ai.turningPoints.length ? ai.turningPoints : rule.turningPoints).slice(0, 3)
         };
+        if (ai.failures?.length) {
+          collected.warnings.push(`部分年份的直答提炼失败，已用规则综合补齐：${ai.failures.join("；")}`);
+        }
       } else {
         aiFailed = true;
         collected.warnings.push("直答没有返回可解析的结构化结果，改用规则综合");
@@ -383,7 +431,7 @@ export async function buildRings({ client, topic, onEvent = () => {}, source = "
     topic,
     fromYear: years[0]?.year ?? null,
     toYear: years[years.length - 1]?.year ?? null,
-    summary: synthesis.summary,
+    summary: synthesis.summary?.trim() ? synthesis.summary : composeSummary(years, synthesis.turningPoints),
     turningPoints: synthesis.turningPoints,
     years,
     evidence,

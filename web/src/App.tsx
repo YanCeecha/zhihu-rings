@@ -21,11 +21,13 @@ function describe(event: ProgressEvent): string | null {
     case "buckets_ready":
       return `按年份切成 ${(event.years as number[] | undefined)?.length ?? 0} 圈`;
     case "synthesis_start":
-      return "知乎直答正在提炼每一年的主流答案…";
+      return event.range ? `知乎直答正在提炼 ${event.range}…` : "知乎直答正在提炼每一年的主流答案…";
     case "synthesis_done":
-      return `已提炼 ${event.years ?? 0} 个年份的观点阵营`;
+      return event.range
+        ? `${event.range} 已提炼出 ${event.years ?? 0} 个年份的观点阵营`
+        : `已提炼 ${event.years ?? 0} 个年份的观点阵营`;
     case "synthesis_error":
-      return "直答暂不可用，改用规则综合（会在页面上标注）";
+      return event.range ? `${event.range} 的直答提炼失败，改用规则综合` : "直答暂不可用，改用规则综合（会在页面上标注）";
     case "done":
       return "年轮生成完成";
     default:
