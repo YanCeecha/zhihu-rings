@@ -124,6 +124,15 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
               onMouseEnter={() => setHoverYear(year.year)}
               onMouseLeave={() => setHoverYear(null)}
               onClick={() => onSelect(year.year)}
+              tabIndex={0}
+              role="button"
+              aria-label={`${year.year} 年：${year.headline}，共识度 ${year.consensus}，${year.stances.length} 个阵营`}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onSelect(year.year);
+                }
+              }}
             >
               <circle
                 cx={CX}

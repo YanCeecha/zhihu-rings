@@ -92,6 +92,14 @@ export default function App() {
       setSelectedStance(null);
       setView("rings");
       if (new URLSearchParams(window.location.search).get("duel") === "1") setDuelOpen(true);
+      try {
+        const key = "rings:recent";
+        const list: string[] = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+        const next = [trimmed, ...list.filter((entry) => entry !== trimmed)].slice(0, 6);
+        window.localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        /* 隐私模式下 localStorage 不可用，忽略即可 */
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "生成失败，请换一个话题再试");
     } finally {

@@ -316,6 +316,41 @@ select {
   box-shadow: 0 0 10px var(--blue);
 }
 
+.recent {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.recent-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--muted-2);
+  text-transform: uppercase;
+  margin-right: 2px;
+}
+
+.recent-chip {
+  max-width: min(100%, 260px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px dashed var(--line);
+  font-size: 12px;
+  color: var(--muted);
+  transition: all 0.2s ease;
+}
+
+.recent-chip:hover:not(:disabled) {
+  color: var(--ink-2);
+  border-color: rgba(232, 176, 75, 0.4);
+  border-style: solid;
+}
+
 .landing-notes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -643,6 +678,16 @@ select {
 
 .ring-group {
   cursor: pointer;
+}
+
+.ring-group:focus-visible {
+  outline: none;
+}
+
+.ring-group:focus-visible .ring-arc,
+.ring-group:focus-visible .ring-track {
+  stroke-opacity: 1;
+  filter: drop-shadow(0 0 10px rgba(232, 176, 75, 0.55));
 }
 
 .ring-track {

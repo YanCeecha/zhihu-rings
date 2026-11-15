@@ -26,6 +26,14 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
     ...(topics?.hot ?? []).map((entry) => ({ ...entry, kind: "hot" as const }))
   ];
 
+  const recent: string[] = (() => {
+    try {
+      return JSON.parse(window.localStorage.getItem("rings:recent") ?? "[]");
+    } catch {
+      return [];
+    }
+  })();
+
   return (
     <section className="landing">
       <div className="landing-glow" aria-hidden="true" />
@@ -104,6 +112,26 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
             </button>
           ))}
         </div>
+
+        {recent.length > 0 && (
+          <div className="recent">
+            <span className="recent-label">最近看过</span>
+            {recent.slice(0, 4).map((entry) => (
+              <button
+                key={entry}
+                type="button"
+                className="recent-chip"
+                onClick={() => {
+                  onChange(entry);
+                  onSubmit(entry);
+                }}
+                disabled={loading}
+              >
+                {entry}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="landing-notes">
           <div>

@@ -83,4 +83,5 @@ if (full) {
 
 const failed = results.filter((item) => !item.ok);
 console.log(`\n${results.length - failed.length}/${results.length} 通过`);
-process.exit(failed.length ? 1 : 0);
+// 用 exitCode 而不是 process.exit：Windows 下带着未关闭的 fetch 连接强制退出会触发 libuv 断言
+process.exitCode = failed.length ? 1 : 0;

@@ -77,8 +77,10 @@ app.get("/api/topics", async (req, res) => {
     const seen = new Set(CURATED_TOPICS.map((entry) => entry.topic));
     const hot = value
       .map((entry) => {
-        const title = String(entry.title ?? "").replace(/[？?]$/, "");
-        return { topic: title.slice(0, 24), hint: entry.summary || "知乎热榜话题" };
+        const raw = String(entry.title ?? "").replace(/[？?]$/, "");
+        // 热榜标题太长，截断时避免停在标点后，展示更像一个「话题」
+        const clipped = raw.length > 22 ? `${raw.slice(0, 22).replace(/[，、：；,.:;]+$/, "")}…` : raw;
+        return { topic: clipped, hint: entry.summary || "知乎热榜话题", full: raw };
       })
       .filter((entry) => entry.topic && !seen.has(entry.topic))
       .slice(0, 4);
