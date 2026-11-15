@@ -104,10 +104,10 @@ export default function DetailPanel({ result, year, selectedStance, onSelectStan
               className={`stance-row${active ? " is-active" : ""}${dim ? " is-dim" : ""}`}
               onClick={() => onSelectStance(active ? null : stance.key)}
             >
-              <span className="stance-swatch" style={{ background: stance.color }} />
+              <span className="stance-swatch" style={{ background: `var(--stance-${stance.key})` }} />
               <span className="stance-label">{stance.label}</span>
               <span className="stance-bar">
-                <i style={{ width: `${Math.max(stance.share * 100, 3)}%`, background: stance.color }} />
+                <i style={{ width: `${Math.max(stance.share * 100, 3)}%`, background: `var(--stance-${stance.key})` }} />
               </span>
               <span className="stance-share">{Math.round(stance.share * 100)}</span>
             </button>

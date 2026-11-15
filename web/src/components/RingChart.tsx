@@ -212,7 +212,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
               }}
             >
               {/* 年轮底纹：三条细环模拟木质纹理，让整圈有厚度而不是一根线 */}
-              <circle cx={CX} cy={CY} r={radius} fill="none" stroke="rgba(255,255,255,0.045)" strokeWidth={thickness} />
+              <circle cx={CX} cy={CY} r={radius} fill="none" className="ring-track" strokeWidth={thickness} />
               <circle
                 cx={CX}
                 cy={CY}
@@ -277,7 +277,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
 
         </g>
         {/* 树芯 */}
-        <circle cx={CX} cy={CY} r={R0 - 20} fill="url(#hub-fill)" stroke="rgba(255,255,255,0.08)" />
+        <circle cx={CX} cy={CY} r={R0 - 20} className="hub-disc" />
         <circle cx={CX} cy={CY} r={R0 - 20} fill="none" stroke="rgba(232,176,75,0.10)" strokeWidth={6} filter="url(#hub-glow)" />
 
         {/* 共识度环形仪表 */}

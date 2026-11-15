@@ -6,6 +6,7 @@ import DetailPanel from "./components/DetailPanel";
 import DuelModal from "./components/DuelModal";
 import ShareCard from "./components/ShareCard";
 import AuthButton from "./components/AuthButton";
+import ThemeToggle from "./components/ThemeToggle";
 import type { AuthState } from "./components/AuthButton";
 import type { ProgressEvent, RingResult, TopicGroup } from "./types";
 
@@ -51,6 +52,24 @@ export default function App() {
   const [duelOpen, setDuelOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "amber">(() => {
+    const preset = new URLSearchParams(window.location.search).get("theme");
+    if (preset === "amber" || preset === "dark") return preset;
+    try {
+      return (window.localStorage.getItem("rings:theme") as "dark" | "amber") || "dark";
+    } catch {
+      return "dark";
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem("rings:theme", theme);
+    } catch {
+      /* 隐私模式忽略 */
+    }
+  }, [theme]);
   const [auth, setAuth] = useState<AuthState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -149,6 +168,7 @@ export default function App() {
         <>
           <div className="auth-slot">
             <AuthButton auth={auth} onChange={setAuth} />
+            <ThemeToggle theme={theme} onToggle={() => setTheme(theme === "dark" ? "amber" : "dark")} />
           </div>
           <Landing
             value={input}
@@ -187,6 +207,7 @@ export default function App() {
             </div>
 
             <div className="topbar-right">
+              <ThemeToggle theme={theme} onToggle={() => setTheme(theme === "dark" ? "amber" : "dark")} />
               <AuthButton auth={auth} onChange={setAuth} />
               <button type="button" className="button button-ghost" onClick={() => setShareOpen(true)}>
                 分享卡

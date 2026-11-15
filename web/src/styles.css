@@ -1536,6 +1536,9 @@ select {
   top: 18px;
   right: 26px;
   z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .auth-login {
@@ -1788,7 +1791,7 @@ select {
   margin: 14px 0 0;
   font-size: 13px;
   line-height: 1.7;
-  color: #a9dcf6;
+  color: var(--blue);
 }
 
 .evidence-card {
@@ -1923,4 +1926,215 @@ select {
   .stage {
     padding-bottom: 150px;
   }
+}
+/* ============================== 主题：默认暗黑 / 琥珀 ============================== */
+
+:root {
+  --stance-support: #d9a24c;
+  --stance-oppose: #b95b42;
+  --stance-conditional: #5c8a98;
+  --stance-neutral: #6b7280;
+  --ring-track: rgba(255, 255, 255, 0.045);
+  --ring-grain: rgba(255, 255, 255, 0.05);
+  --ring-grain-outer: rgba(0, 0, 0, 0.28);
+  --hub-edge: rgba(255, 255, 255, 0.08);
+  --hub-gauge-track: rgba(255, 255, 255, 0.07);
+  --ruler-line: rgba(255, 255, 255, 0.12);
+  --ruler-tick: rgba(255, 255, 255, 0.16);
+  --hub-1: #171410;
+  --hub-2: #0a0b0e;
+  --hub-3: #070809;
+}
+
+.ring-track {
+  stroke: var(--ring-track);
+}
+
+.ring-grain {
+  stroke: var(--ring-grain);
+}
+
+.ring-grain.is-outer {
+  stroke: var(--ring-grain-outer);
+}
+
+.hub-disc {
+  fill: url(#hub-fill-dark);
+  stroke: var(--hub-edge);
+}
+
+.hub-gauge-track {
+  stroke: var(--hub-gauge-track);
+}
+
+.ruler-line {
+  stroke: var(--ruler-line);
+}
+
+.ruler-tick {
+  stroke: var(--ruler-tick);
+}
+
+.ruler-tick.is-selected {
+  stroke: rgba(232, 176, 75, 0.9);
+}
+
+/* 年份标尺默认隐藏，悬停年轮时浮现 */
+.ruler {
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.ring-chart:hover .ruler,
+.ring-canvas:focus-within .ruler {
+  opacity: 1;
+}
+
+:root[data-theme="amber"] {
+  --bg: #f3e6cd;
+  --bg-soft: #efe0c3;
+  --panel: rgba(252, 244, 229, 0.9);
+  --panel-solid: #fbf2df;
+  --ink: #2a2016;
+  --ink-2: #4a3b2a;
+  --muted: #8a7457;
+  --muted-2: #a88f6c;
+  --line: rgba(74, 50, 24, 0.14);
+  --line-strong: rgba(74, 50, 24, 0.28);
+  --amber: #b0741f;
+  --amber-2: #c98a2a;
+  --amber-dim: rgba(176, 116, 31, 0.12);
+  --blue: #2f6f86;
+  --coral: #a4492f;
+  --gold: #b0741f;
+  --slate: #7a6a55;
+  --stance-support: #b0741f;
+  --stance-oppose: #a4492f;
+  --stance-conditional: #3f6f7c;
+  --stance-neutral: #7a6a55;
+  --ring-track: rgba(74, 50, 24, 0.09);
+  --ring-grain: rgba(74, 50, 24, 0.1);
+  --ring-grain-outer: rgba(74, 50, 24, 0.08);
+  --hub-edge: rgba(74, 50, 24, 0.18);
+  --hub-gauge-track: rgba(74, 50, 24, 0.16);
+  --ruler-line: rgba(74, 50, 24, 0.2);
+  --ruler-tick: rgba(74, 50, 24, 0.26);
+  --hub-1: #fdf6e8;
+  --hub-2: #f7ecd6;
+  --hub-3: #f1e3c8;
+}
+
+:root[data-theme="amber"] body {
+  background: var(--bg);
+}
+
+:root[data-theme="amber"] .app {
+  background:
+    radial-gradient(1200px 700px at 22% -10%, rgba(176, 116, 31, 0.2), transparent 62%),
+    radial-gradient(900px 600px at 100% 0%, rgba(63, 111, 124, 0.12), transparent 60%),
+    radial-gradient(1000px 800px at 50% 120%, rgba(176, 116, 31, 0.1), transparent 65%),
+    var(--bg);
+}
+
+:root[data-theme="amber"] .app-grain {
+  opacity: 0.3;
+  mix-blend-mode: multiply;
+}
+
+:root[data-theme="amber"] .topbar {
+  background: rgba(243, 230, 205, 0.75);
+}
+
+:root[data-theme="amber"] .panel {
+  background: linear-gradient(180deg, rgba(252, 244, 229, 0.98), rgba(246, 235, 214, 1));
+}
+
+:root[data-theme="amber"] .evidence-card,
+:root[data-theme="amber"] .chip,
+:root[data-theme="amber"] .search-bar,
+:root[data-theme="amber"] .duel-controls label,
+:root[data-theme="amber"] .stance-row:hover {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+:root[data-theme="amber"] .evidence-card:hover {
+  background: rgba(176, 116, 31, 0.1);
+}
+
+:root[data-theme="amber"] .button-ghost {
+  color: var(--ink-2);
+}
+
+:root[data-theme="amber"] .button-ghost:hover {
+  background: rgba(74, 50, 24, 0.06);
+}
+
+:root[data-theme="amber"] .landing::before {
+  background: linear-gradient(
+    100deg,
+    rgba(243, 230, 205, 0.97) 0%,
+    rgba(243, 230, 205, 0.92) 34%,
+    rgba(243, 230, 205, 0.5) 58%,
+    rgba(243, 230, 205, 0) 82%
+  );
+}
+
+:root[data-theme="amber"] .landing-glow {
+  background: radial-gradient(circle, rgba(176, 116, 31, 0.22), transparent 66%);
+}
+
+:root[data-theme="amber"] .duel-panel,
+:root[data-theme="amber"] .share-panel {
+  background: linear-gradient(180deg, #fdf6e8, #f6ecd8);
+  border-color: rgba(74, 50, 24, 0.2);
+}
+
+:root[data-theme="amber"] .duel-overlay,
+:root[data-theme="amber"] .share-overlay,
+:root[data-theme="amber"] .loading-veil {
+  background: rgba(243, 230, 205, 0.82);
+}
+
+:root[data-theme="amber"] .loading-card {
+  background: #fdf6e8;
+}
+
+:root[data-theme="amber"] .duel-closing {
+  background: linear-gradient(135deg, rgba(176, 116, 31, 0.12), rgba(176, 116, 31, 0.03));
+}
+
+:root[data-theme="amber"] .duel-vs-mark {
+  background: #f7eeda;
+}
+
+:root[data-theme="amber"] .toast {
+  background: #fdf6e8;
+  color: var(--ink-2);
+}
+
+
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  transition: all 0.22s ease;
+  flex: none;
+}
+
+.theme-toggle:hover {
+  color: var(--amber);
+  border-color: rgba(232, 176, 75, 0.45);
+  background: rgba(232, 176, 75, 0.08);
+}
+
+.theme-toggle svg {
+  width: 16px;
+  height: 16px;
+}
+:root[data-theme="amber"] .hub-disc {
+  fill: url(#hub-fill-amber);
 }
