@@ -17,12 +17,15 @@ const KEYWORDS = {
   conditional: ["取决于", "看情况", "因人而异", "如果", "前提", "分人", "看城市", "看行业", "有条件", "边界"]
 };
 
-function stanceOf(text) {
+export function stanceOf(text) {
   const content = String(text ?? "");
   let scores = { support: 0, oppose: 0, conditional: 0, neutral: 0 };
   for (const [key, words] of Object.entries(KEYWORDS)) {
     for (const word of words) {
-      if (content.includes(word)) scores[key] += 1;
+      if (content.includes(word)) {
+        // 词越长越具体：「取决于」比「会」更可信，权重按长度给（上限 2）
+        scores[key] += Math.min(2, [...word].length);
+      }
     }
   }
   const best = Object.entries(scores).sort((a, b) => b[1] - a[1])[0];
@@ -65,7 +68,7 @@ function dedupe(items) {
  * 搜索接口对宽泛话题（如「在大湾区买房」）会混进「海南湾区」这类噪声，
  * 用词表给每年内部排序，让那一年的「主流答案」更贴题（不做硬过滤，避免误杀）。
  */
-function gramsFor(topic) {
+export function gramsFor(topic) {
   const grams = new Set();
   const lower = String(topic).toLowerCase();
   for (const word of lower.match(/[a-z][a-z0-9+#.]{1,}/g) ?? []) {
@@ -81,7 +84,7 @@ function gramsFor(topic) {
   return [...grams];
 }
 
-function relevanceOf(entry, grams) {
+export function relevanceOf(entry, grams) {
   if (!grams.length) return 0;
   const text = `${entry.title} ${entry.excerpt}`.toLowerCase();
   let score = 0;
@@ -97,7 +100,7 @@ function firstSentence(text, max = 90) {
   return (match ? match[0] : cleaned).slice(0, max);
 }
 
-function entropyConsensus(shares) {
+export function entropyConsensus(shares) {
   const values = Object.values(shares).filter((share) => share > 0.001);
   if (values.length <= 1) return 96;
   const entropy = -values.reduce((sum, share) => sum + share * Math.log(share), 0);
