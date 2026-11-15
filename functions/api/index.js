@@ -21,7 +21,8 @@ function getHandler() {
         serveStatic: true,
         staticDir: path.join(__dirname, "web/dist")
       });
-      return serverless(app, { binary: false });
+      // image/* 必须按二进制处理：否则网关会按文本截断，PNG 直接损坏
+      return serverless(app, { binary: ["image/*", "font/*", "application/octet-stream"] });
     })();
   }
   return handlerPromise;
