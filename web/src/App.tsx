@@ -1,0 +1,200 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { fetchHealth, fetchTopics, generateRings } from "./api";
+import Landing from "./components/Landing";
+import RingChart from "./components/RingChart";
+import DetailPanel from "./components/DetailPanel";
+import Timeline from "./components/Timeline";
+import DuelModal from "./components/DuelModal";
+import type { ProgressEvent, RingResult, TopicGroup } from "./types";
+
+function describe(event: ProgressEvent): string | null {
+  switch (event.type) {
+    case "collect_start":
+      return "正在检索知乎站内与全网内容…";
+    case "collect_done":
+      return `已采集 ${event.count ?? 0} 条带时间的内容`;
+    case "gap_fill_start":
+      return `正在补齐缺失年份：${(event.years as number[] | undefined)?.join("、") ?? ""}`;
+    case "gap_fill_done":
+      return event.count ? `补采到 ${event.count} 条历史内容` : null;
+    case "buckets_ready":
+      return `按年份切成 ${(event.years as number[] | undefined)?.length ?? 0} 圈`;
+    case "synthesis_start":
+      return "知乎直答正在提炼每一年的主流答案…";
+    case "synthesis_done":
+      return `已提炼 ${event.years ?? 0} 个年份的观点阵营`;
+    case "synthesis_error":
+      return "直答暂不可用，改用规则综合（会在页面上标注）";
+    case "done":
+      return "年轮生成完成";
+    default:
+      return null;
+  }
+}
+
+export default function App() {
+  const [view, setView] = useState<"landing" | "rings">("landing");
+  const [input, setInput] = useState("");
+  const [topic, setTopic] = useState("");
+  const [result, setResult] = useState<RingResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [topics, setTopics] = useState<TopicGroup | null>(null);
+  const [health, setHealth] = useState<{ dataSource: string } | null>(null);
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [selectedStance, setSelectedStance] = useState<string | null>(null);
+  const [duelOpen, setDuelOpen] = useState(false);
+
+  useEffect(() => {
+    fetchTopics().then(setTopics).catch(() => setTopics(null));
+    fetchHealth().then(setHealth).catch(() => setHealth(null));
+  }, []);
+
+  const run = useCallback(async (nextTopic: string) => {
+    const trimmed = nextTopic.trim().slice(0, 40);
+    if (!trimmed) return;
+    setLoading(true);
+    setError(null);
+    setProgress(["正在检索知乎站内与全网内容…"]);
+    try {
+      const data = await generateRings(trimmed, (event) => {
+        const line = describe(event);
+        if (line) setProgress((previous) => (previous[previous.length - 1] === line ? previous : [...previous, line]));
+      });
+      setResult(data);
+      setTopic(trimmed);
+      setSelectedYear(data.years[data.years.length - 1]?.year ?? null);
+      setSelectedStance(null);
+      setView("rings");
+      if (new URLSearchParams(window.location.search).get("duel") === "1") setDuelOpen(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "生成失败，请换一个话题再试");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // 深链：/???topic=xxx 直接生成并展示年轮，方便分享与评委直接打开
+  useEffect(() => {
+    const preset = new URLSearchParams(window.location.search).get("topic");
+    if (preset && preset.trim()) {
+      setInput(preset.trim());
+      void run(preset);
+    }
+  }, [run]);
+
+  const years = result?.years ?? [];  const currentIndex = useMemo(
+    () => Math.max(0, years.findIndex((year) => year.year === selectedYear)),
+    [years, selectedYear]
+  );
+  const currentYear = years[currentIndex];
+
+  const warnings = useMemo(() => {
+    if (!result) return [];
+    const list = [...(result.meta.warnings ?? [])];
+    if (result.meta.source === "mock") list.unshift("当前展示的是内置演示样本，配置 Access Secret 后会替换为真实社区内容");
+    if (result.meta.aiFailed) list.push("直答提炼不可用，本页观点阵营由规则综合生成");
+    return [...new Set(list)];
+  }, [result]);
+
+  return (
+    <div className={`app view-${view}`}>
+      <div className="app-grain" aria-hidden="true" />
+
+      {view === "landing" && (
+        <Landing
+          value={input}
+          onChange={setInput}
+          onSubmit={run}
+          topics={topics}
+          loading={loading}
+          progress={progress}
+          error={error}
+          dataSource={health?.dataSource}
+        />
+      )}
+
+      {view === "rings" && result && currentYear && (
+        <>
+          <header className="topbar">
+            <button type="button" className="brand" onClick={() => setView("landing")}>
+              <span className="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <circle cx="16" cy="16" r="13" stroke="currentColor" strokeWidth="1.2" opacity="0.5" />
+                  <circle cx="16" cy="16" r="9" stroke="currentColor" strokeWidth="1.6" />
+                  <circle cx="16" cy="16" r="5" stroke="currentColor" strokeWidth="2" />
+                </svg>
+              </span>
+              <span className="brand-copy">
+                <strong>知乎年轮</strong>
+                <small>ZHIHU RINGS</small>
+              </span>
+            </button>
+
+            <div className="topbar-center">
+              <span className="topbar-topic">{result.topic}</span>
+              <span className="topbar-range">
+                {result.fromYear} — {result.toYear} · {result.years.length} 圈 · {result.meta.stats.items} 条内容
+              </span>
+            </div>
+
+            <div className="topbar-right">
+              <span className={`source-badge ${result.meta.source}`}>
+                <i />
+                {result.meta.source === "live" ? "真实接口" : "演示样本"}
+                {result.cache && result.cache !== "miss" ? " · 缓存" : ""}
+              </span>
+              <button type="button" className="button button-ghost" onClick={() => setView("landing")}>
+                换个话题
+              </button>
+            </div>
+          </header>
+
+          {warnings.length > 0 && (
+            <div className="warnings">
+              {warnings.map((warning) => (
+                <span key={warning}>{warning}</span>
+              ))}
+            </div>
+          )}
+
+          <main className="studio">
+            <section className="stage">
+              <RingChart
+                result={result}
+                selectedYear={selectedYear}
+                selectedStance={selectedStance}
+                onSelect={(year, stanceKey) => {
+                  setSelectedYear(year);
+                  setSelectedStance((previous) => (stanceKey ? (previous === stanceKey ? null : stanceKey) : null));
+                }}
+              />
+              <Timeline result={result} selectedYear={selectedYear} onSelect={setSelectedYear} />
+            </section>
+
+            <aside className="panel">
+              <DetailPanel
+                result={result}
+                year={currentYear}
+                index={currentIndex}
+                selectedStance={selectedStance}
+                onSelectStance={setSelectedStance}
+                onOpenDuel={() => setDuelOpen(true)}
+              />
+            </aside>
+          </main>
+
+          <DuelModal
+            open={duelOpen}
+            topic={result.topic}
+            years={result.years}
+            initialA={result.fromYear}
+            initialB={result.toYear}
+            onClose={() => setDuelOpen(false)}
+          />
+        </>
+      )}
+    </div>
+  );
+}

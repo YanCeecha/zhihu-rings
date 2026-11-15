@@ -1,0 +1,219 @@
+import express from "express";
+import fs from "node:fs";
+import path from "node:path";
+import { config, log } from "./config.js";
+import { cached } from "./cache.js";
+import { createHttpClient, ZhihuApiError } from "./zhihu/http.js";
+import { createMockClient } from "./zhihu/mock.js";
+import { buildRings } from "./pipeline/rings.js";
+import { synthesizeDuel } from "./pipeline/llm.js";
+
+const app = express();
+app.disable("x-powered-by");
+app.use(express.json({ limit: "256kb" }));
+
+// 简易内存限流：保护开放接口额度，避免演示期间被刷爆
+const buckets = new Map();
+function rateLimit({ windowMs = 60 * 60 * 1000, max = 30 } = {}) {
+  return (req, res, next) => {
+    const key = req.ip ?? "anonymous";
+    const now = Date.now();
+    const record = buckets.get(key) ?? { count: 0, resetAt: now + windowMs };
+    if (now > record.resetAt) {
+      record.count = 0;
+      record.resetAt = now + windowMs;
+    }
+    record.count += 1;
+    buckets.set(key, record);
+    if (record.count > max) {
+      res.status(429).json({ error: "RATE_LIMITED", message: "请求太频繁了，休息一下再来生成年轮。" });
+      return;
+    }
+    next();
+  };
+}
+
+function liveClient() {
+  return createHttpClient({ accessSecret: config.accessSecret });
+}
+
+const CURATED_TOPICS = [
+  { topic: "AI 会取代程序员吗", hint: "十年里，从「不会」吵到「已经在发生」" },
+  { topic: "考研值得吗", hint: "从改变命运，到重新算一笔账" },
+  { topic: "在大湾区买房", hint: "从「赶紧上车」到「先租三年」" }
+];
+
+app.get("/api/health", (req, res) => {
+  res.json({
+    ok: true,
+    dataSource: config.dataSource,
+    hasSecret: Boolean(config.accessSecret),
+    model: config.zhidaModel,
+    node: process.version,
+    time: new Date().toISOString()
+  });
+});
+
+app.get("/api/topics", async (req, res) => {
+  try {
+    const { value } = await cached("hot", { limit: 20 }, async () => {
+      if (config.dataSource === "mock") return createMockClient().hotList(20);
+      return liveClient().hotList(20);
+    });
+    const seen = new Set(CURATED_TOPICS.map((entry) => entry.topic));
+    const hot = value
+      .map((entry) => ({ topic: entry.title, hint: entry.summary || "热榜话题" }))
+      .filter((entry) => entry.topic && !seen.has(entry.topic))
+      .slice(0, 8);
+    res.json({ source: config.dataSource, curated: CURATED_TOPICS, hot });
+  } catch (error) {
+    log("topics failed", error?.message);
+    res.json({ source: "fallback", curated: CURATED_TOPICS, hot: [] });
+  }
+});
+
+async function generateRings({ topic, onEvent }) {
+  const source = config.dataSource;
+  if (source === "mock") {
+    const result = await buildRings({ client: createMockClient(), topic, onEvent, source: "mock" });
+    return result;
+  }
+
+  try {
+    return await buildRings({ client: liveClient(), topic, onEvent, source: "live" });
+  } catch (error) {
+    log("live generation failed", error?.message);
+    // 真实接口失败时用演示样本兜底，并在 meta 里如实标注，不伪装成线上数据
+    const fallback = await buildRings({ client: createMockClient(), topic, onEvent, source: "mock" });
+    fallback.meta.warnings = [
+      ...(fallback.meta.warnings ?? []),
+      `实时接口不可用（${error instanceof ZhihuApiError ? error.message : error?.message ?? "未知错误"}），已降级为演示样本`
+    ];
+    return fallback;
+  }
+}
+
+app.get("/api/rings", rateLimit({ max: 40 }), async (req, res) => {
+  const rawTopic = String(req.query.topic ?? "").trim();
+  const topic = rawTopic.slice(0, 40);
+  const stream = String(req.query.stream ?? "") === "1";
+
+  if (!topic) {
+    res.status(400).json({ error: "BAD_TOPIC", message: "请先输入一个话题" });
+    return;
+  }
+
+  if (!stream) {
+    try {
+      const { value, cache } = await cached("rings", { topic, source: config.dataSource }, () =>
+        generateRings({ topic, onEvent: () => {} })
+      );
+      res.json({ ...value, cache });
+    } catch (error) {
+      res.status(500).json({ error: "GENERATION_FAILED", message: error?.message ?? "生成失败" });
+    }
+    return;
+  }
+
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache, no-transform",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no"
+  });
+  const send = (payload) => {
+    if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  };
+  const heartbeat = setInterval(() => send({ type: "ping", at: Date.now() }), 15000);
+
+  try {
+    const { value, cache } = await cached("rings", { topic, source: config.dataSource }, () =>
+      generateRings({ topic, onEvent: (event) => send({ type: "progress", ...event }) })
+    );
+    send({ type: "result", cache, data: value });
+  } catch (error) {
+    send({ type: "error", message: error?.message ?? "生成失败" });
+  } finally {
+    clearInterval(heartbeat);
+    res.end();
+  }
+
+  req.on("close", () => clearInterval(heartbeat));
+});
+
+app.get("/api/duel", rateLimit({ max: 60 }), async (req, res) => {
+  const topic = String(req.query.topic ?? "").trim().slice(0, 40);
+  const yearA = Number(req.query.a);
+  const yearB = Number(req.query.b);
+  if (!topic || !Number.isFinite(yearA) || !Number.isFinite(yearB) || yearA === yearB) {
+    res.status(400).json({ error: "BAD_REQUEST", message: "需要 topic 与两个不同的年份" });
+    return;
+  }
+
+  try {
+    const { value } = await cached("rings", { topic, source: config.dataSource }, () =>
+      generateRings({ topic, onEvent: () => {} })
+    );
+    const ringA = value.years.find((year) => year.year === yearA);
+    const ringB = value.years.find((year) => year.year === yearB);
+    if (!ringA || !ringB) {
+      res.status(404).json({ error: "YEAR_NOT_FOUND", message: "这两个年份里至少有一个没有样本" });
+      return;
+    }
+
+    const { value: duel, cache } = await cached(
+      "duel",
+      { topic, a: yearA, b: yearB, source: value.meta.source },
+      async () => {
+        if (value.meta.source !== "live") {
+          return {
+            a: `${ringA.year} 年的知乎：${ringA.dominant}`,
+            b: `${ringB.year} 年的知乎：${ringB.dominant}`,
+            whatChanged: `${ringA.year} 年的主流是「${ringA.headline}」，到 ${ringB.year} 年变成「${ringB.headline}」。`,
+            oneLine: "变的不是问题本身，而是回答它的那批人所处的世界。",
+            generatedBy: "rule"
+          };
+        }
+        const result = await synthesizeDuel({
+          client: liveClient(),
+          topic,
+          yearA: { ...ringA, evidence: flattenEvidence(ringA) },
+          yearB: { ...ringB, evidence: flattenEvidence(ringB) }
+        });
+        return { ...result, generatedBy: "zhida" };
+      }
+    );
+
+    res.json({ topic, yearA, yearB, ...duel, cache });
+  } catch (error) {
+    res.status(500).json({ error: "DUEL_FAILED", message: error?.message ?? "对质生成失败" });
+  }
+});
+
+function flattenEvidence(ring) {
+  const list = [];
+  for (const stance of ring.stances ?? []) {
+    for (const entry of stance.evidence ?? []) {
+      if (!list.some((item) => item.id === entry.id)) list.push(entry);
+    }
+  }
+  return list.slice(0, 6);
+}
+
+// ===== 静态资源与 SPA 回退 =====
+const distDir = config.webDist;
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir, { maxAge: "1h", index: false }));
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api/")) return next();
+    res.sendFile(path.join(distDir, "index.html"));
+  });
+} else {
+  app.get("/", (req, res) => {
+    res.type("text/plain").send("知乎年轮 API 已启动。前端未构建：请运行 npm run build，或使用 npm run dev 启动 Vite。");
+  });
+}
+
+app.listen(config.port, () => {
+  console.log(`[rings] server on http://127.0.0.1:${config.port} · dataSource=${config.dataSource}`);
+});

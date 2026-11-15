@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+web/dist
+.cache
+.git
+.env
+.env.local
+skill
+*.zip
+*.html
+shot-*.png
+content*.json
+rings.json
+feishu.html
+kstation.html

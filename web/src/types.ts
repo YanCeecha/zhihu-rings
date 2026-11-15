@@ -1,0 +1,78 @@
+export type Evidence = {
+  id: string;
+  title: string;
+  excerpt: string;
+  url: string;
+  author: string;
+  votes: number;
+  comments: number;
+  authority: number;
+  time: number | null;
+  type: string;
+  source: "zhihu" | "web";
+};
+
+export type Stance = {
+  key: string;
+  label: string;
+  color: string;
+  share: number;
+  claim: string;
+  evidence: Evidence[];
+};
+
+export type YearRing = {
+  year: number;
+  headline: string;
+  dominant: string;
+  consensus: number;
+  shift: string;
+  stances: Stance[];
+  count: number;
+  avgVotes: number;
+  isTurningPoint?: boolean;
+  generatedBy?: string;
+};
+
+export type TurningPoint = { year: number; note: string };
+
+export type RingResult = {
+  topic: string;
+  fromYear: number;
+  toYear: number;
+  summary: string;
+  turningPoints: TurningPoint[];
+  years: YearRing[];
+  evidence: Evidence[];
+  meta: {
+    source: "live" | "mock";
+    generatedAt: string;
+    model: string | null;
+    aiFailed: boolean;
+    warnings: string[];
+    stats: { items: number; years: number; zhihuItems: number; webItems: number };
+  };
+  cache?: string;
+};
+
+export type TopicGroup = {
+  source: string;
+  curated: { topic: string; hint: string }[];
+  hot: { topic: string; hint: string }[];
+};
+
+export type ProgressEvent = {
+  type: string;
+  [key: string]: unknown;
+};
+
+export type DuelResult = {
+  topic: string;
+  yearA: number;
+  yearB: number;
+  a: string;
+  b: string;
+  whatChanged: string;
+  oneLine: string;
+  generatedBy: string;
+};
