@@ -20,7 +20,10 @@ export const config = {
   accessSecret,
   // auto: 有 secret 走真实接口，否则使用演示数据；显式 live 时即使没有 secret 也会尝试（用于报错观察）
   dataSource: requestedSource === "auto" ? (accessSecret ? "live" : "mock") : requestedSource,
-  zhidaModel: process.env.ZHIDA_MODEL || "zhida-thinking-1p5",
+  // 结构化提炼用 fast 档：thinking 档的 reasoning 会挤占输出预算，导致长 JSON 被截断
+  zhidaModel: process.env.ZHIDA_MODEL || "zhida-fast-1p5",
+  // 跨时空对质输出较短、更看重表达质量，默认用 thinking 档
+  zhidaDuelModel: process.env.ZHIDA_DUEL_MODEL || "zhida-thinking-1p5",
   cacheDir: path.resolve(rootDir, process.env.CACHE_DIR || ".cache"),
   cacheTtlMs: Number(process.env.CACHE_TTL_MS || 1000 * 60 * 60 * 8),
   verbose: bool(process.env.VERBOSE, false),

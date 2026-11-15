@@ -7,6 +7,7 @@ import { createHttpClient, ZhihuApiError } from "./zhihu/http.js";
 import { createMockClient } from "./zhihu/mock.js";
 import { buildRings } from "./pipeline/rings.js";
 import { synthesizeDuel } from "./pipeline/llm.js";
+import { renderPoster } from "./pipeline/poster.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -62,9 +63,12 @@ app.get("/api/topics", async (req, res) => {
     });
     const seen = new Set(CURATED_TOPICS.map((entry) => entry.topic));
     const hot = value
-      .map((entry) => ({ topic: entry.title, hint: entry.summary || "热榜话题" }))
+      .map((entry) => {
+        const title = String(entry.title ?? "").replace(/[？?]$/, "");
+        return { topic: title.slice(0, 24), hint: entry.summary || "知乎热榜话题" };
+      })
       .filter((entry) => entry.topic && !seen.has(entry.topic))
-      .slice(0, 8);
+      .slice(0, 4);
     res.json({ source: config.dataSource, curated: CURATED_TOPICS, hot });
   } catch (error) {
     log("topics failed", error?.message);
@@ -190,8 +194,27 @@ app.get("/api/duel", rateLimit({ max: 60 }), async (req, res) => {
   }
 });
 
-function flattenEvidence(ring) {
-  const list = [];
+app.get("/api/poster", rateLimit({ max: 120 }), async (req, res) => {
+  const topic = String(req.query.topic ?? "").trim().slice(0, 40);
+  const year = Number(req.query.year);
+  if (!topic) {
+    res.status(400).json({ error: "BAD_TOPIC", message: "需要 topic" });
+    return;
+  }
+  try {
+    const { value } = await cached("rings", { topic, source: config.dataSource }, () =>
+      generateRings({ topic, onEvent: () => {} })
+    );
+    const svg = renderPoster({ result: value, year: Number.isFinite(year) ? year : value.toYear });
+    res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=600");
+    res.send(svg);
+  } catch (error) {
+    res.status(500).json({ error: "POSTER_FAILED", message: error?.message ?? "分享卡生成失败" });
+  }
+});
+
+function flattenEvidence(ring) {  const list = [];
   for (const stance of ring.stances ?? []) {
     for (const entry of stance.evidence ?? []) {
       if (!list.some((item) => item.id === entry.id)) list.push(entry);

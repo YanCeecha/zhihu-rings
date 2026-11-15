@@ -200,64 +200,75 @@ export function ruleSynthesis(buckets) {
   return { summary, years, turningPoints, generatedBy: "rule" };
 }
 
+/** 并发受控地执行一组任务，避免瞬间打满开放接口的频率限制 */
+async function runWithConcurrency(factories, limit = 5) {
+  const results = new Array(factories.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(limit, factories.length) }, async () => {
+    while (cursor < factories.length) {
+      const index = cursor++;
+      try {
+        results[index] = { ok: true, value: await factories[index]() };
+      } catch (error) {
+        results[index] = { ok: false, error };
+      }
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+/** 覆盖最近 N 年：年轮靠「逐年在时间窗口里检索」才能拿到真实的历史声音 */
+const COLLECT_YEARS = 13;
+
+function collectYears() {
+  const current = new Date().getFullYear();
+  const start = Math.max(2013, current - (COLLECT_YEARS - 1));
+  const years = [];
+  for (let year = start; year <= current; year += 1) years.push(year);
+  return years;
+}
+
+function yearFilter(year) {
+  const start = Math.floor(Date.UTC(year, 0, 1) / 1000);
+  const end = Math.floor(Date.UTC(year + 1, 0, 1) / 1000);
+  return `publish_time>=${start} AND publish_time<${end}`;
+}
+
 async function collect({ client, topic, onEvent }) {
-  onEvent({ type: "collect_start", topic });
-  const tasks = [
-    client.zhihuSearch(topic, 10).catch((error) => ({ error })),
-    client.zhihuSearch(`${topic} 怎么看`, 10).catch((error) => ({ error })),
-    client.globalSearch(topic, { count: 20 }).catch((error) => ({ error }))
+  const years = collectYears();
+  onEvent({ type: "collect_start", topic, years: years.length });
+
+  // 站内当下热门的 2 路检索 + 每个年份 1 路带时间过滤的全网检索
+  const factories = [
+    () => client.zhihuSearch(topic, 10),
+    () => client.zhihuSearch(`${topic} 怎么看`, 10),
+    ...years.map((year) => () => client.globalSearch(topic, { count: 20, filter: yearFilter(year) }))
   ];
-  const results = await Promise.all(tasks);
+
+  const results = await runWithConcurrency(factories, 3);
 
   const items = [];
   const warnings = [];
+  const byYear = new Map();
   results.forEach((result, index) => {
-    if (Array.isArray(result)) {
-      items.push(...result);
-    } else if (result?.error) {
-      warnings.push(`第 ${index + 1} 路检索失败：${result.error.message ?? "未知错误"}`);
+    if (result.ok) {
+      const list = Array.isArray(result.value) ? result.value : [];
+      items.push(...list);
+      if (index >= 2 && list.length) byYear.set(years[index - 2], list.length);
+    } else {
+      const label = index === 0 || index === 1 ? "站内检索" : `${years[index - 2]} 年`;
+      warnings.push(`${label}失败：${result.error?.message ?? "未知错误"}`);
     }
   });
 
   const unique = dedupe(items).filter((entry) => entry.time);
-  onEvent({ type: "collect_done", count: unique.length, warnings });
-  return { items: unique, warnings };
+  onEvent({ type: "collect_done", count: unique.length, years: byYear.size, warnings });
+  return { items: unique, warnings, yearsWithData: [...byYear.keys()].sort() };
 }
 
 /** 当某些年份没有样本时，用全网搜索的时间过滤器补采，让年轮不至于出现空洞 */
-async function fillGaps({ client, topic, buckets, onEvent, maxCalls = 6 }) {
-  if (!buckets.length) return { items: [], calls: 0 };
-  const years = new Set(buckets.map((bucket) => bucket.year));
-  const currentYear = new Date().getFullYear();
-  const from = Math.min(...years);
-  const to = Math.min(Math.max(...years), currentYear);
-  const gaps = [];
-  for (let year = from; year <= to; year += 1) {
-    if (!years.has(year) && year >= 2013) gaps.push(year);
-  }
-
-  const calls = gaps.slice(0, maxCalls);
-  if (!calls.length) return { items: [], calls: 0 };
-
-  onEvent({ type: "gap_fill_start", years: calls });
-  const collected = [];
-  for (const year of calls) {
-    const start = Math.floor(Date.UTC(year, 0, 1) / 1000);
-    const end = Math.floor(Date.UTC(year + 1, 0, 1) / 1000);
-    try {
-      const items = await client.globalSearch(topic, {
-        count: 10,
-        filter: `publish_time>=${start} AND publish_time<${end}`
-      });
-      collected.push(...items);
-    } catch (error) {
-      log("gap fill failed", year, error?.message);
-    }
-  }
-  onEvent({ type: "gap_fill_done", count: collected.length });
-  return { items: dedupe(collected).filter((entry) => entry.time), calls: calls.length };
-}
-
+/** 把直答给出的「按年主张」与原始材料对齐：证据 id 必须真实存在，份额归一化 */
 function mergeAiYears({ aiYears, buckets, allItems }) {
   const byId = new Map(allItems.map((entry) => [entry.id, entry]));
   const aiByYear = new Map(aiYears.map((year) => [year.year, year]));
@@ -290,12 +301,16 @@ function mergeAiYears({ aiYears, buckets, allItems }) {
     const sum = stances.reduce((total, stance) => total + stance.share, 0);
     const normalized = sum > 0 ? stances.map((stance) => ({ ...stance, share: stance.share / sum })) : stances;
 
+    // 共识度统一由阵营分布计算，保证同一套指标可比较、可解释（不让模型各年份各给一套口径）
+    const shareMap = { support: 0, oppose: 0, conditional: 0, neutral: 0 };
+    for (const stance of normalized) shareMap[stance.key] = (shareMap[stance.key] ?? 0) + stance.share;
+
     return {
       year: bucket.year,
       headline: ai.headline || fallback.headline,
       dominant: ai.dominant || fallback.dominant,
-      consensus: Number.isFinite(ai.consensus) ? ai.consensus : fallback.consensus,
-      shift: ai.shift || fallback.shift,
+      consensus: entropyConsensus(shareMap),
+      shift: ai.shift || "",
       stances: normalized,
       count: bucket.items.length,
       avgVotes: fallback.avgVotes,
@@ -306,19 +321,12 @@ function mergeAiYears({ aiYears, buckets, allItems }) {
 
 export async function buildRings({ client, topic, onEvent = () => {}, source = "live" }) {
   const collected = await collect({ client, topic, onEvent });
-  let buckets = bucketByYear(collected.items);
+  const buckets = bucketByYear(collected.items);
 
   if (!buckets.length) {
     const error = new Error("没有采集到带时间的内容，暂时无法生成年轮");
     error.code = "NO_DATA";
     throw error;
-  }
-
-  if (source === "live") {
-    const gaps = await fillGaps({ client, topic, buckets, onEvent });
-    if (gaps.items.length) {
-      buckets = bucketByYear(dedupe([...collected.items, ...gaps.items]));
-    }
   }
 
   const allItems = buckets.flatMap((bucket) => bucket.items);
@@ -329,15 +337,21 @@ export async function buildRings({ client, topic, onEvent = () => {}, source = "
   let aiFailed = false;
 
   if (source === "live") {
-    const ai = await synthesizeRings({ client, topic, buckets, onEvent });
-    if (ai) {
-      synthesis = {
-        summary: ai.summary || rule.summary,
-        years: mergeAiYears({ aiYears: ai.years, buckets, allItems }),
-        turningPoints: (ai.turningPoints.length ? ai.turningPoints : rule.turningPoints).slice(0, 3)
-      };
-    } else {
+    try {
+      const ai = await synthesizeRings({ client, topic, buckets, onEvent });
+      if (ai) {
+        synthesis = {
+          summary: ai.summary || rule.summary,
+          years: mergeAiYears({ aiYears: ai.years, buckets, allItems }),
+          turningPoints: (ai.turningPoints.length ? ai.turningPoints : rule.turningPoints).slice(0, 3)
+        };
+      } else {
+        aiFailed = true;
+        collected.warnings.push("直答没有返回可解析的结构化结果，改用规则综合");
+      }
+    } catch (error) {
       aiFailed = true;
+      collected.warnings.push(`直答提炼失败（${error?.message ?? "未知错误"}），改用规则综合`);
     }
   }
 
@@ -345,6 +359,21 @@ export async function buildRings({ client, topic, onEvent = () => {}, source = "
   const years = synthesis.years
     .map((year) => ({ ...year, isTurningPoint: turningYears.has(year.year) }))
     .filter((year) => year.year >= MIN_YEAR);
+
+  // 逐年补齐「与上一年的变化」，让每一圈都有可读的迁移说明
+  for (let index = 1; index < years.length; index += 1) {
+    const previous = years[index - 1];
+    const current = years[index];
+    if (current.shift) continue;
+    const delta = current.consensus - previous.consensus;
+    const previousTop = previous.stances?.[0];
+    const currentTop = current.stances?.[0];
+    if (previousTop && currentTop && previousTop.key !== currentTop.key) {
+      current.shift = `主流从「${previousTop.label}」转向「${currentTop.label}」`;
+    } else if (Math.abs(delta) >= 8) {
+      current.shift = delta > 0 ? `共识度上升 ${delta} 点` : `共识度下降 ${Math.abs(delta)} 点`;
+    }
+  }
 
   const evidence = [...allItems]
     .sort((a, b) => b.votes - a.votes)

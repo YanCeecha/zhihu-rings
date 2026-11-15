@@ -1,4 +1,18 @@
+import fs from "node:fs";
+import path from "node:path";
 import { config } from "../config.js";
+
+/** 解析失败时把模型原文落盘，便于排查提示词与截断问题 */
+function dumpRaw(content) {
+  try {
+    fs.mkdirSync(config.cacheDir, { recursive: true });
+    const file = path.join(config.cacheDir, `llm-raw-${Date.now()}.txt`);
+    fs.writeFileSync(file, content ?? "", "utf8");
+    return file;
+  } catch {
+    return "";
+  }
+}
 
 /** 从模型输出里抠出 JSON：兼容 ```json 代码块、前后解释性文字、全角引号等常见脏格式 */
 export function extractJson(text) {
@@ -24,7 +38,7 @@ export function extractJson(text) {
   }
 }
 
-function compactYearBuckets(buckets, { perYear = 6, excerpt = 110 } = {}) {
+function compactYearBuckets(buckets, { perYear = 5, excerpt = 90 } = {}) {
   return buckets.map((bucket) => ({
     year: bucket.year,
     items: bucket.items.slice(0, perYear).map((entry) => ({
@@ -68,19 +82,20 @@ export async function synthesizeRings({ client, topic, buckets, onEvent = () => 
     "请完成：",
     "1. 为每一年提炼一句「那一年的主流答案」（headline，18 字以内，要像那个年代的断言）。",
     "2. 用一句话概括当年最主流的答案（dominant，40 字以内）。",
-    "3. 把当年内容归入 2-4 个观点阵营，阵营 key 从 support / oppose / conditional / neutral 中选。",
-    "4. 给出当年共识度 consensus（0-100 的整数，阵营越集中越高）。",
-    "5. 找出共识发生明显迁移的年份，写进 turningPoints 并解释「为什么变」（note，50 字以内）。",
-    "6. 写一段总述 summary（120 字以内），描述这个话题的共识迁移轨迹。",
+    "3. 把当年内容归入 2-4 个观点阵营，阵营 key 从 support / oppose / conditional / neutral 中选；每个阵营的 claim 不超过 26 字。",
+    "4. 找出共识发生明显迁移的年份，写进 turningPoints 并解释「为什么变」（note，50 字以内）。",
+    "5. 写一段总述 summary（120 字以内），描述这个话题的共识迁移轨迹。",
     "",
     "输出 JSON 结构：",
-    '{"summary":"","years":[{"year":2014,"headline":"","dominant":"","consensus":60,"stances":[{"key":"support","label":"看好","share":0.5,"claim":"","evidence":["id1","id2"]}],"shift":""}],"turningPoints":[{"year":2019,"note":""}]}',
+    '{"summary":"","years":[{"year":2014,"headline":"","dominant":"","stances":[{"key":"support","label":"看好","share":0.5,"claim":"","evidence":["id1"]}]}],"turningPoints":[{"year":2019,"note":""}]}',
     "",
     "硬性约束：",
     "- evidence 只能使用上文出现过的 id，不要编造。",
     "- 同一年内各阵营 share 之和为 1。",
     "- 上游材料里没有内容的年份不要输出。",
-    "- label 用中文短标签（2-6 字）。"
+    "- label 用中文短标签（2-6 字）。",
+    "- 严格控制在上面给定的字数上限内，输出越短越好，不要展开解释。",
+    "- 只输出 JSON 本身，不要任何前后缀说明。"
   ].join("\n");
 
   try {
@@ -93,8 +108,14 @@ export async function synthesizeRings({ client, topic, buckets, onEvent = () => 
       model: config.zhidaModel
     });
     const content = data?.choices?.[0]?.message?.content ?? "";
+    const finish = data?.choices?.[0]?.finish_reason ?? "unknown";
     const json = extractJson(content);
-    if (!json || !Array.isArray(json.years)) return null;
+    if (!json || !Array.isArray(json.years)) {
+      const file = dumpRaw(content);
+      throw new Error(
+        `直答返回内容无法解析为 JSON（${content.length} 字，finish=${finish}${file ? `，原文见 ${path.basename(file)}` : ""}）`
+      );
+    }
 
     const years = json.years
       .map((year) => {
@@ -130,7 +151,7 @@ export async function synthesizeRings({ client, topic, buckets, onEvent = () => 
     };
   } catch (error) {
     onEvent({ type: "synthesis_error", message: error?.message ?? "直答调用失败" });
-    return null;
+    throw new Error(error?.message ?? "直答调用失败");
   }
 }
 
@@ -175,7 +196,7 @@ export async function synthesizeDuel({ client, topic, yearA, yearB }) {
       { role: "system", content: system },
       { role: "user", content: user }
     ],
-    model: config.zhidaModel
+    model: config.zhidaDuelModel
   });
   const json = extractJson(data?.choices?.[0]?.message?.content ?? "");
   if (!json?.a || !json?.b) throw new Error("直答未能返回可用的对质内容");

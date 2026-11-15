@@ -4,12 +4,15 @@
 
 同一个问题，知乎人在 2014 年和 2026 年会给出完全不同的答案。**知乎年轮**把某个话题十几年的真实回答按年份切开，用知乎直答提炼每一年的主流答案与观点阵营，画成一圈圈可下钻的「观点年轮」——你能看见共识是怎么迁移的，也能让最早的一年和今天当场对质。
 
-- 🌰 环越靠外越新，同一圈里的弧段 = 当年并存的几个观点阵营，弧长 = 阵营份额，缺口处是年份标尺
-- 🔍 每一条主张都挂在**可点击的知乎原文**上，不是模型瞎编
+- 🌰 环越靠外越新，同一圈里的弧段 = 当年并存的几个观点阵营，弧长 = 阵营份额，左侧标尺读年份
+- 🔍 每一条主张都挂在**可点击的知乎原文**上，不是模型瞎编（服务端做证据 ID 白名单校验）
 - ⏳ 「跨时空对质」让两个年份各自基于当年的材料重新回答同一个问题，并指出分歧的核心
+- 🎴 一键生成可转发的「年轮分享卡」（SVG 海报）
 - 🧊 接口额度耗尽 / 无 Access Secret 时自动降级为演示样本，并在页面显著标注，不会假装是真数据
 
 ![年轮主视图](docs/images/rings.png)
+
+![年轮分享卡](docs/images/poster.png)
 
 ---
 
@@ -39,18 +42,35 @@
 ```text
 用户输入话题
    │
-   ├─ 知乎搜索 API ×2（话题 / 话题+怎么看）──┐
-   ├─ 全网搜索 API ×1（话题）                ├─ 去重 + 过滤无时间条目
-   └─ 全网搜索 API ×N（publish_time 补空洞）─┘
+   ├─ 逐年时间窗检索：全球搜索 ×13（publish_time 分年切片）──┐
+   ├─ 站内当下检索：知乎搜索 ×2（话题 / 话题+怎么看）        ──┤ 并发 3 + 全局 180ms 节流
+   └─ 去重 / 归一化：CreateTime 分桶、标题清洗、来源按域名判定 ┘
    │
    ▼
-按年分桶（EditTime → 年份，最多 16 圈，按赞数取头部）
+按年分桶（最多 16 圈，每年取头部内容）
    │
-   ├─ 知乎直答 API（zhida-thinking-1p5）──► 每年：主流答案 / 2-4 个阵营 / 共识度 / 转折点
+   ├─ 知乎直答 API（zhida-fast-1p5）──► 每年：主流答案 / 2-4 个阵营 / 转折点
+   │        ├─ 证据 ID 白名单校验（防编造引用）
+   │        ├─ 共识度由阵营分布熵计算（模型不给分，保证跨年可比）
    │        └─ 失败 ─► 规则综合（关键词阵营 + 熵共识度），页面标注「规则生成」
    ▼
-SSE 实时推送进度 ─► 前端年轮 SVG + 证据面板 + 时间轴
+SSE 实时推送进度 ─► 前端年轮 SVG + 证据面板 + 时间轴 + 分享卡
 ```
+
+### 实测（2026-11-15，真实接口）
+
+| 话题 | 年份 | 原始内容 | 站内 | 耗时 |
+| --- | --- | --- | --- | --- |
+| AI 会取代程序员吗 | 2014—2026 · 13 圈 | 268 条 | 158 条 | 19s |
+| 考研值得吗 | 2014—2026 · 13 圈 | 269 条 | 181 条 | 19s |
+
+一次新话题 ≈ 15 次搜索 + 1 次直答（搜索日额度 5000、直答 100），即每天可新生成约 100 个话题，缓存命中零消耗。
+
+几个踩过的坑也写进了代码注释：
+
+- **不逐年检索就没有历史**：直接搜话题，返回的 20 条全是最近一年的；必须用 `publish_time` 时间窗逐年切。
+- **长 JSON 不能用 thinking 档**：`reasoning_content` 会挤占输出预算，13 年的结构化结果在第 600 字被截断；结构化长输出用 `zhida-fast-1p5`（7s 稳定输出约 2900 字），短输出重表达（对质）用 `zhida-thinking-1p5`。
+- **并发会撞限流**：并发 5 时 13 次检索有 9 次 `30001`；改成全局 180ms 最小间隔 + 并发 3 + 指数退避后全部成功。
 
 - **服务端**：Node 20 + Express，无数据库，缓存落在进程内存 + `.cache/*.json`（默认 TTL 8 小时）
 - **前端**：React 18 + Vite + TypeScript + 手写 CSS，年轮用纯 SVG 绘制（`pathLength=1` + `stroke-dashoffset` 做递进生长）
@@ -93,7 +113,8 @@ node scripts/prewarm.mjs http://127.0.0.1:8787
 | --- | --- |
 | `ZHIHU_ACCESS_SECRET` | 知乎开放平台 Access Secret，**只在服务端使用** |
 | `DATA_SOURCE` | `auto`（默认，有 secret 走真实接口）/ `live` / `mock` |
-| `ZHIDA_MODEL` | 直答模型档位：`zhida-fast-1p5` / `zhida-thinking-1p5` / `zhida-agent` |
+| `ZHIDA_MODEL` | 结构化提炼模型档位，默认 `zhida-fast-1p5` |
+| `ZHIDA_DUEL_MODEL` | 跨时空对质模型档位，默认 `zhida-thinking-1p5` |
 | `PORT` / `CACHE_DIR` / `CACHE_TTL_MS` | 端口、缓存目录、缓存时长 |
 | `ZHIHU_OAUTH_APP_ID` / `ZHIHU_OAUTH_APP_KEY` / `ZHIHU_OAUTH_REDIRECT_URI` | 赛事分配的 OAuth 凭证（项目创建后可用），预留 |
 
@@ -112,20 +133,30 @@ CloudBase 控制台 → 云托管 → 新建服务 → 代码仓库或本地构�
 
 ```text
 server/src
-  index.js              路由、SSE、限流、静态托管
+  index.js              路由、SSE、限流、静态托管、分享卡
   config.js             环境变量与运行配置
   cache.js              内存 + 文件两级 TTL 缓存
-  zhihu/http.js         开放平台 HTTP 客户端（鉴权、重试、字段归一化）
+  zhihu/http.js         开放平台 HTTP 客户端（鉴权、节流、退避、字段归一化）
   zhihu/mock.js         演示样本（接口不可用时的降级数据源）
-  pipeline/rings.js     检索 → 分桶 → 补空洞 → 综合 → 装配
+  pipeline/rings.js     逐年检索 → 分桶 → 综合 → 装配
   pipeline/llm.js       直答提示词、JSON 容错解析、跨时空对质
+  pipeline/poster.js    分享卡 SVG 海报生成
 web/src
   App.tsx               状态机与视图切换
-  components/RingChart.tsx    年轮 SVG 可视化
+  components/RingChart.tsx    年轮 SVG 可视化（左侧年份标尺）
   components/DetailPanel.tsx  年份详情、阵营、证据卡
   components/Timeline.tsx     共识度时间轴与转折点
   components/DuelModal.tsx    跨时空对质
+  components/ShareCard.tsx    分享卡
   components/Landing.tsx      首屏与生成进度
+docs
+  产品说明计划书.md      提交用计划书
+  演示脚本.md            5 分钟 Demo 脚本 + 8 分钟问答准备
+  deploy-cloudbase.md   部署手册
+scripts
+  dev.mjs                一键启动前后端
+  prewarm.mjs            评审前预热缓存
+  probe.mjs / probe-years.mjs   接口探针（验证年份覆盖与来源占比）
 ```
 
 ## 7. 数据与隐私

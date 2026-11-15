@@ -34,28 +34,54 @@ export function stripHtml(input = "") {
     .trim();
 }
 
+/** 搜索结果的标题常带站点后缀（"xxx - 知乎"），展示时去掉更干净 */
+export function cleanTitle(title = "") {
+  return stripHtml(title)
+    .replace(/\s*[-_|]\s*知乎\s*$/, "")
+    .replace(/\s*[-_|]\s*腾讯云开发者社区\S*$/, "")
+    .replace(/\s*[-_|]\s*CSDN博客\s*$/, "")
+    .replace(/\s*[-_|]\s*博客园\s*$/, "")
+    .trim();
+}
+
 /** 统一内容结构：知乎站内与全网搜索结果共用一套字段，方便前端无差别渲染证据卡 */
 export function normalizeItem(raw, source) {
   const votes = Number(raw.VoteUpCount ?? 0);
   const comments = Number(raw.CommentCount ?? 0);
-  const time = Number(raw.EditTime ?? 0);
+  // 内容发表在「那一年」才算那一年声音，所以优先取 CreateTime，没有才退回 EditTime
+  const time = Number(raw.CreateTime ?? raw.EditTime ?? 0);
+  const url = raw.Url ?? raw.OriginUrl ?? "";
+  // 来源以落地域名判定：全网搜索也会返回知乎站内内容，标签要如实
+  const resolvedSource = /(^|\/\/|\.)zhihu\.com\//.test(url) || url.includes("zhihu.com") ? "zhihu" : source;
   return {
-    id: String(raw.ContentID ?? raw.Url ?? Math.random().toString(36).slice(2)),
-    title: stripHtml(raw.Title ?? raw.Question?.Title ?? ""),
+    id: String(raw.ContentID ?? url ?? Math.random().toString(36).slice(2)),
+    title: cleanTitle(raw.Title ?? raw.Question?.Title ?? ""),
     excerpt: stripHtml(raw.ContentText ?? raw.Summary ?? "").slice(0, 320),
-    url: raw.Url ?? raw.OriginUrl ?? "",
+    url,
     author: raw.AuthorName ?? "",
     votes: Number.isFinite(votes) ? votes : 0,
     comments: Number.isFinite(comments) ? comments : 0,
     authority: Number(raw.AuthorityLevel ?? 0) || 0,
+    ranking: Number(raw.RankingScore ?? 0) || 0,
     time: Number.isFinite(time) && time > 0 ? time * 1000 : null,
     type: raw.ContentType ?? "Answer",
-    source
+    source: resolvedSource
   };
 }
 
 export function createHttpClient({ accessSecret = config.accessSecret, timeoutMs = 25000 } = {}) {
-  async function request(endpoint, { method = "GET", query, body, retries = 1 } = {}) {
+  // 全局节流：开放接口对瞬时并发敏感，所有请求按最小间隔排队，避免 30001
+  const MIN_GAP_MS = 180;
+  let nextSlot = 0;
+  async function waitTurn() {
+    const now = Date.now();
+    const slot = Math.max(now, nextSlot);
+    nextSlot = slot + MIN_GAP_MS;
+    const delay = slot - now;
+    if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+
+  async function request(endpoint, { method = "GET", query, body, retries = 2, timeout = timeoutMs } = {}) {
     if (!accessSecret) {
       throw new ZhihuApiError("缺少 ZHIHU_ACCESS_SECRET，无法调用知乎开放接口", {
         code: "AUTH_REQUIRED",
@@ -74,11 +100,12 @@ export function createHttpClient({ accessSecret = config.accessSecret, timeoutMs
     let lastError;
     for (let attempt = 0; attempt <= retries; attempt += 1) {
       try {
+        await waitTurn();
         const response = await fetch(url, {
           method,
           headers: authHeaders(accessSecret),
           body: body ? JSON.stringify(body) : undefined,
-          signal: AbortSignal.timeout(timeoutMs)
+          signal: AbortSignal.timeout(timeout)
         });
         const text = await response.text();
 
@@ -91,6 +118,16 @@ export function createHttpClient({ accessSecret = config.accessSecret, timeoutMs
 
         if (!response.ok) {
           const detail = json?.error?.message || json?.Message;
+          if (response.status === 429) {
+            // 直答等生成接口有独立的频率闸门，退避后重试
+            lastError = new ZhihuApiError(`知乎接口限流：${detail ?? "rate limit exceeded"}`, {
+              code: "RATE_LIMITED",
+              status: 429,
+              endpoint
+            });
+            await new Promise((resolve) => setTimeout(resolve, 6000 * (attempt + 1)));
+            continue;
+          }
           throw new ZhihuApiError(`知乎接口 HTTP ${response.status}${detail ? `：${detail}` : ""}`, {
             code: json?.error?.code ?? response.status,
             status: response.status,
@@ -103,8 +140,13 @@ export function createHttpClient({ accessSecret = config.accessSecret, timeoutMs
             status: response.status,
             endpoint
           });
-          // 鉴权、参数、限流错误不重试
-          if ([20001, 10001, 30001].includes(json.Code)) throw error;
+          // 鉴权与参数错误不重试；限流退避后重试
+          if ([20001, 10001].includes(json.Code)) throw error;
+          if (json.Code === 30001) {
+            lastError = error;
+            await new Promise((resolve) => setTimeout(resolve, 900 * (attempt + 1)));
+            continue;
+          }
           lastError = error;
           continue;
         }
@@ -164,7 +206,9 @@ export function createHttpClient({ accessSecret = config.accessSecret, timeoutMs
       return request("/v1/chat/completions", {
         method: "POST",
         body: { model, messages, stream },
-        retries: 0
+        // 直答是生成型接口，长上下文下需要更宽的等待窗口；限流时退避重试
+        timeout: 120000,
+        retries: 2
       });
     },
 

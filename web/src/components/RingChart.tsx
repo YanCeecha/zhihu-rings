@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 import type { RingResult } from "../types";
 
 const SIZE = 660;
@@ -28,14 +29,7 @@ type Props = {
 };
 
 export default function RingChart({ result, selectedYear, selectedStance, onSelect }: Props) {
-  const [mounted, setMounted] = useState(false);
   const [hoverYear, setHoverYear] = useState<number | null>(null);
-
-  useEffect(() => {
-    setMounted(false);
-    const id = requestAnimationFrame(() => setMounted(true));
-    return () => cancelAnimationFrame(id);
-  }, [result.topic]);
 
   const years = result.years;
   const step = years.length > 1 ? (MAX_R - R0) / (years.length - 1) : 0;
@@ -66,7 +60,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
 
   return (
     <div className="ring-chart">
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`${result.topic} 的观点年轮`}>
+      <svg key={result.topic} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`${result.topic} 的观点年轮`}>
         <defs>
           <filter id="ring-glow" x="-40%" y="-40%" width="180%" height="180%">
             <feGaussianBlur stdDeviation="5" result="blur" />
@@ -159,12 +153,12 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
                       onSelect(year.year, stance.key);
                     }}
                     pathLength={1}
-                    style={{
-                      strokeDasharray: 1,
-                      strokeDashoffset: mounted ? 0 : 1,
-                      transitionDelay: `${index * 38}ms`,
-                      filter: isSelected ? "url(#ring-glow)" : undefined
-                    }}
+                    style={
+                      {
+                        "--delay": `${index * 38}ms`,
+                        filter: isSelected ? "url(#ring-glow)" : undefined
+                      } as CSSProperties
+                    }
                   />
                 );
               })}

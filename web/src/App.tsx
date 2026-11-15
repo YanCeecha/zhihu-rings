@@ -5,6 +5,7 @@ import RingChart from "./components/RingChart";
 import DetailPanel from "./components/DetailPanel";
 import Timeline from "./components/Timeline";
 import DuelModal from "./components/DuelModal";
+import ShareCard from "./components/ShareCard";
 import type { ProgressEvent, RingResult, TopicGroup } from "./types";
 
 function describe(event: ProgressEvent): string | null {
@@ -45,6 +46,7 @@ export default function App() {
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [selectedStance, setSelectedStance] = useState<string | null>(null);
   const [duelOpen, setDuelOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     fetchTopics().then(setTopics).catch(() => setTopics(null));
@@ -145,6 +147,9 @@ export default function App() {
                 {result.meta.source === "live" ? "真实接口" : "演示样本"}
                 {result.cache && result.cache !== "miss" ? " · 缓存" : ""}
               </span>
+              <button type="button" className="button button-ghost" onClick={() => setShareOpen(true)}>
+                分享卡
+              </button>
               <button type="button" className="button button-ghost" onClick={() => setView("landing")}>
                 换个话题
               </button>
@@ -192,6 +197,13 @@ export default function App() {
             initialA={result.fromYear}
             initialB={result.toYear}
             onClose={() => setDuelOpen(false)}
+          />
+
+          <ShareCard
+            open={shareOpen}
+            topic={result.topic}
+            year={selectedYear}
+            onClose={() => setShareOpen(false)}
           />
         </>
       )}
