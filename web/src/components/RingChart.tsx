@@ -139,7 +139,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
         </defs>
 
         {/* 树芯光晕 */}
-        <circle cx={CX} cy={CY} r={MAX_R + 30} fill="url(#core-fade)" opacity={0.85} />
+        <circle cx={CX} cy={CY} r={MAX_R + 26} fill="url(#core-fade)" opacity={0.55} />
 
         {/* 最外圈「树皮」：一段缓慢呼吸的虚线，给整张图一个边界 */}
         <circle
@@ -237,7 +237,6 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
                     key={stance.key + start}
                     d={arcPath(radius, start, end)}
                     className="ring-arc"
-                    stroke={stance.color}
                     strokeWidth={isSelected ? thickness + 2.5 : thickness}
                     strokeOpacity={dimmed ? 0.14 : isActive ? 1 : 0.66}
                     onMouseEnter={(event) => {
@@ -252,6 +251,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
                     style={
                       {
                         "--delay": `${index * 38}ms`,
+                        stroke: `var(--stance-${stance.key})`,
                         filter: isSelected ? "url(#ring-glow)" : undefined
                       } as CSSProperties
                     }

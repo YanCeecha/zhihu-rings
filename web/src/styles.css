@@ -484,7 +484,7 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 16px 28px;
+  padding: 20px 34px;
   border-bottom: 1px solid var(--line);
   background: rgba(8, 9, 12, 0.62);
   backdrop-filter: blur(16px);
@@ -646,7 +646,7 @@ select {
   z-index: 2;
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 436px;
+  grid-template-columns: minmax(0, 1fr) 520px;
   gap: 0;
   min-height: 0;
 }
@@ -663,7 +663,7 @@ select {
 
 .ring-chart {
   position: relative;
-  width: min(580px, calc(100vh - 366px), 100%);
+  width: min(720px, calc(100vh - 170px), 100%);
   flex: none;
 }
 
@@ -835,6 +835,7 @@ select {
 /* ============================== 右侧面板 ============================== */
 
 .panel {
+  height: calc(100vh - 74px);
   border-left: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(14, 16, 21, 0.92), rgba(9, 10, 13, 0.98));
   overflow-y: auto;
@@ -842,7 +843,7 @@ select {
 }
 
 .detail-panel {
-  padding: 22px 30px 40px;
+  padding: 28px 38px 0;
   display: flex;
   flex-direction: column;
   gap: 26px;
@@ -887,8 +888,8 @@ select {
 }
 
 .detail-dominant {
-  margin: 14px 0 0;
-  font-size: 13.5px;
+  margin: 16px 0 0;
+  font-size: 15px;
   line-height: 1.9;
   color: var(--ink-2);
 }
@@ -999,10 +1000,10 @@ select {
 
 .stance-row {
   display: grid;
-  grid-template-columns: 8px minmax(64px, auto) 1fr auto;
+  grid-template-columns: 9px minmax(76px, auto) 1fr auto;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 12px;
+  padding: 13px 14px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   transition: all 0.2s ease;
@@ -1029,7 +1030,7 @@ select {
 }
 
 .stance-label {
-  font-size: 12.5px;
+  font-size: 14px;
   white-space: nowrap;
 }
 
@@ -1049,7 +1050,7 @@ select {
 }
 
 .stance-share {
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   min-width: 32px;
@@ -1647,6 +1648,10 @@ select {
   .landing-rings {
     animation: none !important;
   }
+  /* 减弱动态效果时同时取消延迟，否则年轮弧段会停在不可见状态 */
+  .ring-arc {
+    animation-delay: 0ms !important;
+  }
 }
 
 @media (max-width: 1180px) {
@@ -1801,8 +1806,8 @@ select {
 .evidence-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px 16px;
+  gap: 8px;
+  padding: 17px 19px;
   border-radius: var(--radius);
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.022);
@@ -1816,7 +1821,7 @@ select {
 }
 
 .evidence-title {
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.55;
   color: var(--ink);
@@ -1832,12 +1837,14 @@ select {
   width: 100%;
   height: auto;
   display: block;
-  margin-bottom: -4px;
+  margin-bottom: 0;
 }
 
 .duel-cta {
   position: sticky;
-  bottom: 0;
+  bottom: 14px;
+  margin-bottom: 14px;
+  flex: none;
   backdrop-filter: blur(14px);
   display: flex;
   align-items: center;
@@ -1846,8 +1853,8 @@ select {
   height: 50px;
   padding: 0 20px;
   border-radius: 999px;
-  border: 1px solid rgba(232, 176, 75, 0.32);
-  background: rgba(232, 176, 75, 0.06);
+  border: 1px solid rgba(232, 176, 75, 0.36);
+  background: var(--panel-solid);
   color: var(--amber-2);
   font-size: 14px;
   letter-spacing: 0.04em;
@@ -1861,7 +1868,7 @@ select {
 }
 
 .detail-headline {
-  font-size: 30px;
+  font-size: 35px;
 }
 
 .detail-panel {
