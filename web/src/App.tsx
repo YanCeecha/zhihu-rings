@@ -46,7 +46,7 @@ export default function App() {
   const [progress, setProgress] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [topics, setTopics] = useState<TopicGroup | null>(null);
-  const [health, setHealth] = useState<{ dataSource: string } | null>(null);
+  const [health, setHealth] = useState<{ dataSource: string; streaming?: boolean } | null>(null);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [selectedStance, setSelectedStance] = useState<string | null>(null);
   const [duelOpen, setDuelOpen] = useState(false);
@@ -80,12 +80,20 @@ export default function App() {
     if (!trimmed) return;
     setLoading(true);
     setError(null);
-    setProgress(["正在检索知乎站内与全网内容…"]);
+    setProgress([
+      health?.streaming === false
+        ? "云函数模式下一次性生成，约 20—40 秒，请不要关闭页面…"
+        : "正在检索知乎站内与全网内容…"
+    ]);
     try {
-      const data = await generateRings(trimmed, (event) => {
-        const line = describe(event);
-        if (line) setProgress((previous) => (previous[previous.length - 1] === line ? previous : [...previous, line]));
-      });
+      const data = await generateRings(
+        trimmed,
+        (event) => {
+          const line = describe(event);
+          if (line) setProgress((previous) => (previous[previous.length - 1] === line ? previous : [...previous, line]));
+        },
+        { streaming: health?.streaming !== false }
+      );
       setResult(data);
       setTopic(trimmed);
       setSelectedYear(data.years[data.years.length - 1]?.year ?? null);
@@ -105,9 +113,9 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [health?.streaming]);
 
-  // 深链：/???topic=xxx 直接生成并展示年轮，方便分享与评委直接打开
+  // 深链：/?topic=xxx 直接生成并展示年轮，方便分享与评委直接打开
   useEffect(() => {
     const preset = new URLSearchParams(window.location.search).get("topic");
     if (preset && preset.trim()) {
@@ -116,7 +124,8 @@ export default function App() {
     }
   }, [run]);
 
-  const years = result?.years ?? [];  const currentIndex = useMemo(
+  const years = result?.years ?? [];
+  const currentIndex = useMemo(
     () => Math.max(0, years.findIndex((year) => year.year === selectedYear)),
     [years, selectedYear]
   );

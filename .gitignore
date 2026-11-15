@@ -31,3 +31,16 @@ sse.txt
 cookies.txt
 build/
 
+
+*.html
+*skill.md
+headers.txt
+h2.txt
+deployed-rings.json
+duel-live.json
+topics.json
+warn*.html
+price.html
+err.html
+build/
+

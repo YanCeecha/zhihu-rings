@@ -8,7 +8,12 @@ export async function fetchTopics(): Promise<TopicGroup> {
   return response.json();
 }
 
-export async function fetchHealth(): Promise<{ dataSource: string; hasSecret: boolean; model: string }> {
+export async function fetchHealth(): Promise<{
+  dataSource: string;
+  hasSecret: boolean;
+  model: string;
+  streaming?: boolean;
+}> {
   const response = await fetch("/api/health");
   if (!response.ok) throw new Error("服务状态获取失败");
   return response.json();
@@ -16,14 +21,15 @@ export async function fetchHealth(): Promise<{ dataSource: string; hasSecret: bo
 
 /**
  * 生成年轮：优先走 SSE，让「检索 → 分桶 → 直答提炼」的过程可见；
- * 浏览器不支持或连接中断时回退到一次性 JSON 请求。
+ * 浏览器不支持、服务端不支持（云函数网关会缓冲）或连接中断时回退到一次性 JSON 请求。
  */
 export function generateRings(
   topic: string,
-  onProgress: (event: ProgressEvent) => void
+  onProgress: (event: ProgressEvent) => void,
+  options: { streaming?: boolean } = {}
 ): Promise<RingResult> {
   return new Promise((resolve, reject) => {
-    if (typeof EventSource === "undefined") {
+    if (options.streaming === false || typeof EventSource === "undefined") {
       void generateViaJson(topic).then(resolve, reject);
       return;
     }

@@ -28,6 +28,8 @@ export const config = {
   synthesisChunk: Number(process.env.SYNTHESIS_CHUNK || 5),
   // 直答提炼的总时间预算（毫秒），超时后剩余年份走规则综合
   synthesisDeadlineMs: Number(process.env.SYNTHESIS_DEADLINE_MS || 45000),
+  // 云函数（API 网关）会缓冲响应，SSE 不可用；开启后前端直接走一次性请求
+  noSse: bool(process.env.NO_SSE, false),
   cacheDir: path.resolve(rootDir, process.env.CACHE_DIR || ".cache"),
   cacheTtlMs: Number(process.env.CACHE_TTL_MS || 1000 * 60 * 60 * 8),
   verbose: bool(process.env.VERBOSE, false),
