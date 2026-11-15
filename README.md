@@ -108,6 +108,13 @@ npm start                 # 单进程同时提供 API 与静态资源 http://127
 node scripts/prewarm.mjs http://127.0.0.1:8787
 ```
 
+端到端冒烟测试（真实打接口、校验数据结构，不依赖测试框架）：
+
+```bash
+npm run smoke                      # 12 项：健康检查、年轮结构、阵营份额、证据链接、分享卡、登录状态
+node scripts/smoke.mjs http://127.0.0.1:8787 --full   # 额外跑一次跨时空对质（消耗 1 次直答额度）
+```
+
 ### 环境变量
 
 | 变量 | 说明 |
