@@ -676,8 +676,12 @@ select {
 
 .ring-group {
   cursor: pointer;
+  /* 鼠标点击会让 <g> 拿到焦点，Chrome 会在 SVG 组上画默认方形焦点框，这里统一关掉 */
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
+.ring-group:focus,
 .ring-group:focus-visible {
   outline: none;
 }
@@ -2137,4 +2141,8 @@ select {
 }
 :root[data-theme="amber"] .hub-disc {
   fill: url(#hub-fill-amber);
+}
+
+.ring-canvas {
+  outline: none;
 }
