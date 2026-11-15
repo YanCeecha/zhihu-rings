@@ -132,16 +132,25 @@ npm test                           # 8 项：JSON 容错解析、共识度、关
 | `PORT` / `CACHE_DIR` / `CACHE_TTL_MS` | 端口、缓存目录、缓存时长 |
 | `ZHIHU_OAUTH_APP_ID` / `ZHIHU_OAUTH_APP_KEY` / `ZHIHU_OAUTH_REDIRECT_URI` | 赛事分配的 OAuth 凭证（项目创建后可用），预留 |
 
-## 5. 部署（腾讯 CloudBase 云托管）
+## 5. 线上 Demo 与部署
+
+**公网地址**：<https://zhihu-historygo-d7f63mdw43facb96-1318035811.ap-shanghai.app.tcloudbase.com/>
+
+> 首次访问 CloudBase 默认域名会弹一个「页面访问提示 · 仅供开发测试使用」，点「确定访问」即可进入。
+> 要去掉提示需要绑定已备案的自定义域名。
+
+部署形态是 **云函数（事件函数）+ HTTP 网关**：同一个云函数既跑 Express API，也托管前端静态产物，
+不需要容器、不需要跨域配置。代价是 API 网关会缓冲响应，SSE 进度流不可用——
+函数注入 `NO_SSE=1`，前端读 `/api/health` 的 `streaming:false` 后自动切成一次性请求。
 
 ```bash
-docker build -t zhihu-rings .
-docker run -p 8787:8787 -e ZHIHU_ACCESS_SECRET=xxx zhihu-rings
+npm run build
+CLOUDBASE_ENV_ID=<envId> node scripts/prepare-function.mjs
+cd build/function && tcb fn deploy api -e <envId> --dir . --force --install-dependency true --path /
 ```
 
-CloudBase 控制台 → 云托管 → 新建服务 → 代码仓库或本地构建 → 部署本仓库 `Dockerfile`，
-在「环境变量」里配置 `ZHIHU_ACCESS_SECRET`、`DATA_SOURCE=live`，健康检查路径 `/api/health`。
-详细步骤见 [`docs/deploy-cloudbase.md`](docs/deploy-cloudbase.md)。
+容器部署方式仍保留（`Dockerfile` + `scripts/prepare-deploy.mjs`），
+完整踩坑记录见 [`docs/deploy-cloudbase.md`](docs/deploy-cloudbase.md)。
 
 ## 6. 目录结构
 
