@@ -3,7 +3,6 @@ import { fetchHealth, fetchTopics, generateRings } from "./api";
 import Landing from "./components/Landing";
 import RingChart from "./components/RingChart";
 import DetailPanel from "./components/DetailPanel";
-import Timeline from "./components/Timeline";
 import DuelModal from "./components/DuelModal";
 import ShareCard from "./components/ShareCard";
 import AuthButton from "./components/AuthButton";
@@ -51,6 +50,7 @@ export default function App() {
   const [selectedStance, setSelectedStance] = useState<string | null>(null);
   const [duelOpen, setDuelOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [auth, setAuth] = useState<AuthState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -174,26 +174,20 @@ export default function App() {
                   <circle cx="16" cy="16" r="5" stroke="currentColor" strokeWidth="2" />
                 </svg>
               </span>
-              <span className="brand-copy">
-                <strong>知乎年轮</strong>
-                <small>ZHIHU RINGS</small>
-              </span>
+              <strong>知乎年轮</strong>
             </button>
 
             <div className="topbar-center">
+              <i
+                className={`status-dot ${result.meta.source}`}
+                title={result.meta.source === "live" ? "真实接口" : "演示样本"}
+                aria-label={result.meta.source === "live" ? "真实接口" : "演示样本"}
+              />
               <span className="topbar-topic">{result.topic}</span>
-              <span className="topbar-range">
-                {result.fromYear} — {result.toYear} · {result.years.length} 圈 · {result.meta.stats.items} 条内容
-              </span>
             </div>
 
             <div className="topbar-right">
               <AuthButton auth={auth} onChange={setAuth} />
-              <span className={`source-badge ${result.meta.source}`}>
-                <i />
-                {result.meta.source === "live" ? "真实接口" : "演示样本"}
-                {result.cache && result.cache !== "miss" ? " · 缓存" : ""}
-              </span>
               <button type="button" className="button button-ghost" onClick={() => setShareOpen(true)}>
                 分享卡
               </button>
@@ -222,10 +216,16 @@ export default function App() {
                   setSelectedStance((previous) => (stanceKey ? (previous === stanceKey ? null : stanceKey) : null));
                 }}
               />
-              <Timeline result={result} selectedYear={selectedYear} onSelect={setSelectedYear} />
             </section>
 
-            <aside className="panel">
+            <aside className={`panel${sheetOpen ? " is-open" : ""}`}>
+              <button
+                type="button"
+                className="sheet-handle"
+                aria-label={sheetOpen ? "收起详情" : "展开详情"}
+                onClick={() => setSheetOpen((previous) => !previous)}
+              />
+              <span className="sheet-peek">{currentYear.headline}</span>
               <DetailPanel
                 result={result}
                 year={currentYear}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { RingResult } from "../types";
 
@@ -30,6 +30,19 @@ type Props = {
 
 export default function RingChart({ result, selectedYear, selectedStance, onSelect }: Props) {
   const [hoverYear, setHoverYear] = useState<number | null>(null);
+  // 拖拽旋转 / 滚轮缩放：让年轮可以被「拨动」
+  const [angle, setAngle] = useState(0);
+  const [scale, setScale] = useState(1);
+  const dragRef = useRef<{ x: number; angle: number; moved: boolean } | null>(null);
+
+  const resetView = () => {
+    setAngle(0);
+    setScale(1);
+  };
+
+  useEffect(() => {
+    resetView();
+  }, [result.topic]);
 
   const years = result.years;
   const step = years.length > 1 ? (MAX_R - R0) / (years.length - 1) : 0;
@@ -57,7 +70,6 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
 
   const selectedIndex = years.findIndex((year) => year.year === selectedYear);
   const selected = selectedIndex >= 0 ? years[selectedIndex] : null;
-  const readout = years.find((year) => year.year === (hoverYear ?? selectedYear)) ?? null;
 
   // 中心「共识度」环形仪表：270° 扫过，像树芯里的年轮密度
   const gaugeRadius = R0 - 38;
@@ -67,7 +79,36 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
 
   return (
     <div className="ring-chart">
-      <svg key={result.topic} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`${result.topic} 的观点年轮`}>
+      <svg
+        key={result.topic}
+        viewBox={`${CX - SIZE / (2 * scale)} ${CY - SIZE / (2 * scale)} ${SIZE / scale} ${SIZE / scale}`}
+        role="img"
+        aria-label={`${result.topic} 的观点年轮`}
+        className={`ring-canvas${dragRef.current?.moved ? " is-dragging" : ""}`}
+        style={{ cursor: scale > 1 ? "grab" : "default" }}
+        onWheel={(event) => {
+          event.preventDefault();
+          setScale((previous) => Math.min(1.8, Math.max(1, previous - event.deltaY * 0.0016)));
+        }}
+        onDoubleClick={resetView}
+        onPointerDown={(event) => {
+          dragRef.current = { x: event.clientX, angle, moved: false };
+          (event.target as Element).setPointerCapture?.(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          const drag = dragRef.current;
+          if (!drag) return;
+          const delta = event.clientX - drag.x;
+          if (Math.abs(delta) > 6) drag.moved = true;
+          if (drag.moved) setAngle(drag.angle + delta * 0.35);
+        }}
+        onPointerUp={() => {
+          // 拖拽结束后延后一帧再清空，避免把拖拽误判成点击
+          window.setTimeout(() => {
+            dragRef.current = null;
+          }, 0);
+        }}
+      >
         <defs>
           <filter id="ring-glow" x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="6" result="blur" />
@@ -149,6 +190,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
           })}
         </g>
 
+        <g transform={`rotate(${angle} ${CX} ${CY})`}>
         {geometry.map(({ year, radius, arcs, index }) => {
           const isActive = activeYear === year.year;
           const isSelected = selectedYear === year.year;
@@ -233,6 +275,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
           );
         })}
 
+        </g>
         {/* 树芯 */}
         <circle cx={CX} cy={CY} r={R0 - 20} fill="url(#hub-fill)" stroke="rgba(255,255,255,0.08)" />
         <circle cx={CX} cy={CY} r={R0 - 20} fill="none" stroke="rgba(232,176,75,0.10)" strokeWidth={6} filter="url(#hub-glow)" />
@@ -272,17 +315,6 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
         </text>
 
       </svg>
-
-      <div className="ring-readout">
-        {readout ? (
-          <>
-            <span className="readout-year">{readout.year}</span>
-            <span className="readout-headline">{readout.headline}</span>
-          </>
-        ) : (
-          <span className="readout-headline dim">悬停任意一圈查看那一年的主流答案</span>
-        )}
-      </div>
     </div>
   );
 }

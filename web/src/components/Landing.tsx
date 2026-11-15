@@ -14,7 +14,7 @@ type Props = {
 
 const PROGRESS_FALLBACK = ["正在检索知乎站内与全网内容…"];
 
-export default function Landing({ value, onChange, onSubmit, topics, loading, progress, error, dataSource }: Props) {
+export default function Landing({ value, onChange, onSubmit, topics, loading, progress, error }: Props) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const topic = value.trim();
@@ -23,7 +23,7 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
 
   const chips = [
     ...(topics?.curated ?? []).map((entry) => ({ ...entry, kind: "curated" as const })),
-    ...(topics?.hot ?? []).map((entry) => ({ ...entry, kind: "hot" as const }))
+    ...(topics?.hot ?? []).slice(0, 3).map((entry) => ({ ...entry, kind: "hot" as const }))
   ];
 
   const recent: string[] = (() => {
@@ -40,7 +40,15 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
       <div className="landing-rings" aria-hidden="true">
         <svg viewBox="0 0 800 800">
           {/* 品牌图形：抽象年轮，纯装饰、不带任何数据 */}
-          <circle cx={400} cy={400} r={352} fill="none" stroke="rgba(232,176,75,0.16)" strokeWidth={1} strokeDasharray="1 9" />
+          <circle
+            cx={400}
+            cy={400}
+            r={352}
+            fill="none"
+            stroke="rgba(232,176,75,0.16)"
+            strokeWidth={1}
+            strokeDasharray="1 9"
+          />
           {[
             { r: 150, seg: [0.42, 0.3, 0.28], colors: ["#D9A24C", "#5C8A98", "#B95B42"], opacity: 0.5 },
             { r: 190, seg: [0.62, 0.38], colors: ["#5C8A98", "#D9A24C"], opacity: 0.42 },
@@ -70,7 +78,6 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
                       strokeOpacity={ring.opacity}
                       strokeDasharray={dash}
                       strokeDashoffset={dashOffset}
-                      strokeLinecap="butt"
                     />
                   );
                 })}
@@ -82,11 +89,6 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
       </div>
 
       <div className="landing-inner">
-        <div className="landing-kicker">
-          <span className="kicker-line" />
-          知乎黑客松 S3 · 湾区共创季 · AI × 知识与探索
-        </div>
-
         <h1 className="landing-title">
           同一个问题，
           <br />
@@ -142,7 +144,6 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
 
         {recent.length > 0 && (
           <div className="recent">
-            <span className="recent-label">最近看过</span>
             {recent.slice(0, 4).map((entry) => (
               <button
                 key={entry}
@@ -159,63 +160,37 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
             ))}
           </div>
         )}
-
-        <div className="landing-notes">
-          <div>
-            <strong>十年真实语料</strong>
-            <span>知乎搜索 + 全网搜索，带时间、赞数与作者</span>
-          </div>
-          <div>
-            <strong>直答提炼，不是瞎猜</strong>
-            <span>每一条主张都挂在可点击的原文上</span>
-          </div>
-          <div>
-            <strong>看得见的共识迁移</strong>
-            <span>年轮越靠外越新，缺口处标着年份</span>
-          </div>
-        </div>
       </div>
 
       {loading && (
         <div className="loading-veil" role="status" aria-live="polite">
           <div className="loading-card">
-            <div className="loading-ring" aria-hidden="true">
-              <svg viewBox="0 0 120 120">
-                {Array.from({ length: 5 }).map((_, index) => (
+            <div className="grow-rings" aria-hidden="true">
+              <svg viewBox="0 0 200 200">
+                {[0, 1, 2, 3, 4, 5].map((index) => (
                   <circle
                     key={index}
-                    cx={60}
-                    cy={60}
-                    r={22 + index * 8}
+                    cx={100}
+                    cy={100}
+                    r={26 + index * 13}
                     fill="none"
-                    stroke="rgba(232,176,75,0.65)"
-                    strokeWidth={2}
-                    strokeDasharray={`${20 + index * 6} ${120}`}
-                    className="spin"
-                    style={{ animationDelay: `${index * 0.18}s`, transformOrigin: "60px 60px" }}
+                    stroke={index % 2 === 0 ? "rgba(232,176,75,0.85)" : "rgba(92,138,152,0.7)"}
+                    strokeWidth={index % 2 === 0 ? 5 : 4}
+                    strokeDasharray={`${200 + index * 40} 900`}
+                    className="grow-ring"
+                    style={{
+                      animationDelay: `${index * 0.22}s`,
+                      transformOrigin: "100px 100px",
+                      transform: `rotate(${index * 37}deg)`
+                    }}
                   />
                 ))}
               </svg>
             </div>
-            <div className="loading-copy">
-              <h3>正在切开盘面，数一数年轮</h3>
-              <ul>
-                {(progress.length ? progress : PROGRESS_FALLBACK).map((line, index) => (
-                  <li key={`${line}-${index}`}>
-                    <i />
-                    {line}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <p className="loading-line">{(progress.length ? progress : PROGRESS_FALLBACK)[progress.length - 1]}</p>
           </div>
         </div>
       )}
-
-      <div className="landing-foot">
-        <span>{dataSource === "mock" ? "演示样本模式 · 配置 Access Secret 后接入真实接口" : "真实接口 · 知乎开放平台"}</span>
-        <span>知乎黑客松 S3 · 湾区共创季</span>
-      </div>
     </section>
   );
 }

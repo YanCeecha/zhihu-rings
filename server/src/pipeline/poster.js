@@ -103,7 +103,12 @@ export function renderPoster({ result, year }) {
           }" stroke-opacity="${isTarget ? 0.98 : 0.6}" />`;
         })
         .join("");
-      return `<circle cx="${CX}" cy="${CY}" r="${radius}" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="${thickness}" />${arcs}`;
+      // 木质纹理：三条细环，让每圈有厚度
+      const grain = `
+      <circle cx="${CX}" cy="${CY}" r="${radius}" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="${thickness}" />
+      <circle cx="${CX}" cy="${CY}" r="${radius - thickness * 0.28}" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+      <circle cx="${CX}" cy="${CY}" r="${radius + thickness * 0.28}" fill="none" stroke="rgba(0,0,0,0.3)" stroke-width="1" />`;
+      return `${grain}${arcs}`;
     })
     .join("\n    ");
 
@@ -161,17 +166,23 @@ export function renderPoster({ result, year }) {
 
   <text x="${W - 72}" y="118" text-anchor="end" font-size="17" fill="rgba(244,239,230,0.35)" letter-spacing="4" font-family="'PingFang SC',system-ui,sans-serif">${result.fromYear} — ${result.toYear}</text>
 
-  <g>
-    <text x="72" y="250" font-size="52" fill="#F4EFE6" letter-spacing="1">${escapeXml(wrap(result.topic, 14, 1)[0])}</text>
-    <text x="72" y="292" font-size="20" fill="rgba(232,176,75,0.75)" font-family="'PingFang SC',system-ui,sans-serif" letter-spacing="2">一个话题，${years.length} 个年份的答案</text>
-  </g>
+  <text x="72" y="266" font-size="52" fill="#F4EFE6" letter-spacing="1">${escapeXml(wrap(result.topic, 14, 1)[0])}</text>
+
+  <circle cx="${CX}" cy="${CY}" r="${MAX_R + thickness / 2 + 14}" fill="none" stroke="rgba(232,176,75,0.22)" stroke-width="1" stroke-dasharray="1 8" />
 
   <g>
     ${rings}
     ${ruler}
   </g>
 
-  <circle cx="${CX}" cy="${CY}" r="${R0 - 34}" fill="rgba(8,9,12,0.82)" stroke="rgba(255,255,255,0.08)" />
+  <circle cx="${CX}" cy="${CY}" r="${R0 - 42}" fill="rgba(8,9,12,0.92)" stroke="rgba(255,255,255,0.08)" />
+  ${(() => {
+    const gaugeR = R0 - 26;
+    const circumference = 2 * Math.PI * gaugeR;
+    const sweep = (270 * Math.max(0, Math.min(100, target.consensus))) / 100 / 360;
+    return `<circle cx="${CX}" cy="${CY}" r="${gaugeR}" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="3.5" stroke-dasharray="${(270 / 360) * circumference} ${circumference}" transform="rotate(135 ${CX} ${CY})" />
+    <circle cx="${CX}" cy="${CY}" r="${gaugeR}" fill="none" stroke="#E8B04B" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${sweep * circumference} ${circumference}" transform="rotate(135 ${CX} ${CY})" />`;
+  })()}
   <text x="${CX}" y="${CY - 42}" text-anchor="middle" font-size="20" fill="rgba(244,239,230,0.45)" letter-spacing="3" font-family="'PingFang SC',system-ui,sans-serif">${target.year}</text>
   <text x="${CX}" y="${CY + 22}" text-anchor="middle" font-size="68" fill="#E8B04B" font-weight="600">${target.consensus}</text>
   <text x="${CX}" y="${CY + 56}" text-anchor="middle" font-size="18" fill="rgba(244,239,230,0.5)" letter-spacing="2" font-family="'PingFang SC',system-ui,sans-serif">共识度</text>
@@ -186,14 +197,6 @@ export function renderPoster({ result, year }) {
   </g>
   ${stanceChips}
 
-  <line x1="72" y1="1330" x2="${W - 72}" y2="1330" stroke="rgba(255,255,255,0.1)" />
-  ${summaryLines
-    .map(
-      (line, index) =>
-        `<text x="72" y="${1366 + index * 30}" font-size="20" fill="rgba(244,239,230,0.45)" font-family="'PingFang SC',system-ui,sans-serif">${escapeXml(line)}</text>`
-    )
-    .join("")}
 
-  <text x="${W - 72}" y="${H - 26}" text-anchor="end" font-size="15" fill="rgba(244,239,230,0.28)" letter-spacing="3" font-family="'PingFang SC',system-ui,sans-serif">知乎黑客松 S3 · 湾区共创季</text>
 </svg>`;
 }
