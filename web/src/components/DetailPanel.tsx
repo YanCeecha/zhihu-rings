@@ -116,9 +116,13 @@ export default function DetailPanel({ result, year, selectedStance, onSelectStan
       </div>
 
       <div className="evidence-list">
-        {evidence.map((item) => (
-          <EvidenceCard key={item.id + item.url} item={item} />
-        ))}
+        {evidence.length === 0 ? (
+          <p className="evidence-empty">
+            {selectedStance ? "这个阵营在这一年没有留下可点开的原文" : "这一年没有抓到可点开的原文"}
+          </p>
+        ) : (
+          evidence.map((item) => <EvidenceCard key={item.id + item.url} item={item} />)
+        )}
       </div>
 
       <button type="button" className="duel-cta" onClick={onOpenDuel}>

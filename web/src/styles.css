@@ -1069,6 +1069,16 @@ select {
   gap: 10px;
 }
 
+.evidence-empty {
+  margin: 0;
+  padding: 13px 15px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
 .evidence-card {
   display: block;
   padding: 13px 15px;

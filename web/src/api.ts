@@ -2,21 +2,80 @@ import type { DuelResult, ProgressEvent, RingResult, TopicGroup } from "./types"
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-export async function fetchTopics(): Promise<TopicGroup> {
-  const response = await fetch("/api/topics");
-  if (!response.ok) throw new Error("话题列表加载失败");
-  return response.json();
+// 云函数模式下一次性生成要 20—40 秒，余量给足再判超时
+const TIMEOUT_GENERATE_MS = 90_000;
+const TIMEOUT_DUEL_MS = 120_000;
+const TIMEOUT_FAST_MS = 12_000;
+
+const TIMEOUT_GENERATE_HINT = "等了太久还没生成完，可能刚好在排队：再点一次，或换一个热门话题先看效果";
+const TIMEOUT_DUEL_HINT = "两个年份还在对质，等太久了：关掉弹层再打开可以接着等";
+
+/** 把状态码翻译成「用户知道下一步做什么」的话；服务端给了 message 就优先用它 */
+function humanizeStatus(status: number, serverMessage?: string): string {
+  if (serverMessage) return serverMessage;
+  if (status === 400) return "这个请求没被接受，换一个话题再试一次";
+  if (status === 404) return "没有找到这几个年份的内容，回上一步换一个年份";
+  if (status === 429) return "请求有点频繁，休息一分钟再生成（每小时有次数上限）";
+  if (status >= 500) return `服务暂时不可用（HTTP ${status}），稍等一会儿再试一次；已经生成过的年轮不受影响`;
+  return `请求没有成功（HTTP ${status}），稍后再试一次`;
 }
 
-export async function fetchHealth(): Promise<{
+function isAbort(error: unknown): boolean {
+  return Boolean(error && typeof error === "object" && (error as { name?: string }).name === "AbortError");
+}
+
+/**
+ * 统一 JSON 请求：带超时 + 容错解析。
+ * 网关/云函数出错时常回一页 HTML，直接 res.json() 会抛 "Unexpected token '<'"，
+ * 用户看不懂也没有下一步动作，所以这里一律换成能照着做的提示。
+ */
+async function requestJson<T>(
+  input: string,
+  init: RequestInit,
+  timeoutMs: number,
+  timeoutHint: string
+): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response: Response;
+  try {
+    response = await fetch(input, { ...init, signal: controller.signal });
+  } catch (error) {
+    throw new Error(isAbort(error) ? timeoutHint : "连不上服务，检查网络后重试一次");
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const text = await response.text().catch(() => "");
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = null; // 不是 JSON：多半是网关的 HTML 错误页
+  }
+
+  if (!response.ok) {
+    throw new Error(humanizeStatus(response.status, (body as { message?: string } | null)?.message));
+  }
+  if (!body || typeof body !== "object") {
+    throw new Error("服务返回的内容读不懂，刷新页面再试一次");
+  }
+  return body as T;
+}
+
+export type HealthInfo = {
   dataSource: string;
   hasSecret: boolean;
   model: string;
   streaming?: boolean;
-}> {
-  const response = await fetch("/api/health");
-  if (!response.ok) throw new Error("服务状态获取失败");
-  return response.json();
+};
+
+export function fetchTopics(): Promise<TopicGroup> {
+  return requestJson<TopicGroup>("/api/topics", {}, TIMEOUT_FAST_MS, "话题列表加载有点慢，手动输入话题也能用");
+}
+
+export function fetchHealth(): Promise<HealthInfo> {
+  return requestJson<HealthInfo>("/api/health", {}, TIMEOUT_FAST_MS, "服务状态没读到，仍可以直接生成年轮");
 }
 
 /**
@@ -37,13 +96,18 @@ export function generateRings(
     const url = `/api/rings?stream=1&topic=${encodeURIComponent(topic)}`;
     const source = new EventSource(url);
     let settled = false;
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
 
     const finish = (callback: () => void) => {
       if (settled) return;
       settled = true;
+      if (watchdog) clearTimeout(watchdog);
       source.close();
       callback();
     };
+
+    // 连接可能既不报错也不给结果，一直挂着；用看门狗兜底，别让用户无限等
+    watchdog = setTimeout(() => finish(() => reject(new Error(TIMEOUT_GENERATE_HINT))), TIMEOUT_GENERATE_MS);
 
     source.onmessage = (event) => {
       let payload: any;
@@ -73,19 +137,20 @@ export function generateRings(
   });
 }
 
-async function generateViaJson(topic: string): Promise<RingResult> {
-  const response = await fetch(`/api/rings?topic=${encodeURIComponent(topic)}`);
-  const json = await response.json();
-  if (!response.ok) throw new Error(json.message ?? "生成失败");
-  return json as RingResult;
+function generateViaJson(topic: string): Promise<RingResult> {
+  return requestJson<RingResult>(
+    `/api/rings?topic=${encodeURIComponent(topic)}`,
+    {},
+    TIMEOUT_GENERATE_MS,
+    TIMEOUT_GENERATE_HINT
+  );
 }
 
-export async function fetchDuel(topic: string, yearA: number, yearB: number): Promise<DuelResult> {
-  const response = await fetch(
+export function fetchDuel(topic: string, yearA: number, yearB: number): Promise<DuelResult> {
+  return requestJson<DuelResult>(
     `/api/duel?topic=${encodeURIComponent(topic)}&a=${yearA}&b=${yearB}`,
-    { headers: JSON_HEADERS }
+    { headers: JSON_HEADERS },
+    TIMEOUT_DUEL_MS,
+    TIMEOUT_DUEL_HINT
   );
-  const json = await response.json();
-  if (!response.ok) throw new Error(json.message ?? "对质生成失败");
-  return json as DuelResult;
 }

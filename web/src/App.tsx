@@ -113,6 +113,10 @@ export default function App() {
         },
         { streaming: health?.streaming !== false }
       );
+      // 没有任何年份内容时不要切到年轮页（那里会是一整屏空白），留在落地页说清楚
+      if (!data.years?.length) {
+        throw new Error("这个话题没找到带时间的内容，换一个更常见的说法试试（例如「考研值得吗」）");
+      }
       setResult(data);
       setTopic(trimmed);
       setSelectedYear(data.years[data.years.length - 1]?.year ?? null);
