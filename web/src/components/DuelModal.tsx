@@ -120,23 +120,28 @@ export default function DuelModal({ open, topic, years, initialA, initialB, onCl
                     <strong>{yearA}</strong>
                     <span>{ringA?.headline}</span>
                   </div>
+                  <span className="duel-source">基于 {yearA} 年的真实回答</span>
                   <p className="duel-answer">{data.a}</p>
                 </article>
                 <div className="duel-divider" aria-hidden="true">
-                  <span />
+                  <span className="duel-vs-mark">VS</span>
                 </div>
                 <article className="duel-col b">
                   <div className="duel-year">
                     <strong>{yearB}</strong>
                     <span>{ringB?.headline}</span>
                   </div>
+                  <span className="duel-source">基于 {yearB} 年的真实回答</span>
                   <p className="duel-answer">{data.b}</p>
                 </article>
               </div>
 
               <footer className="duel-foot">
                 <p className="duel-changed">{data.whatChanged}</p>
-                <p className="duel-oneline">{data.oneLine}</p>
+                <div className="duel-closing">
+                  <span className="duel-closing-label">一句话总结</span>
+                  <p className="duel-oneline">{data.oneLine}</p>
+                </div>
                 <span className="duel-by">
                   {data.generatedBy === "zhida" ? "由知乎直答基于两年真实回答生成" : "演示模式 · 基于年轮数据摘要"}
                 </span>

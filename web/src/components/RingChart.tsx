@@ -55,36 +55,71 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
     [years, step]
   );
 
-  const selected = years.find((year) => year.year === selectedYear) ?? null;
+  const selectedIndex = years.findIndex((year) => year.year === selectedYear);
+  const selected = selectedIndex >= 0 ? years[selectedIndex] : null;
   const readout = years.find((year) => year.year === (hoverYear ?? selectedYear)) ?? null;
+
+  // 中心「共识度」环形仪表：270° 扫过，像树芯里的年轮密度
+  const gaugeRadius = R0 - 38;
+  const gaugeSweep = 270;
+  const consensus = selected?.consensus ?? 0;
+  const gaugeEnd = -135 + (gaugeSweep * consensus) / 100;
 
   return (
     <div className="ring-chart">
       <svg key={result.topic} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`${result.topic} 的观点年轮`}>
         <defs>
-          <filter id="ring-glow" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="5" result="blur" />
+          <filter id="ring-glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
             <feMerge>
+              <feMergeNode in="blur" />
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
           <radialGradient id="core-fade">
-            <stop offset="0%" stopColor="rgba(232,176,75,0.16)" />
+            <stop offset="0%" stopColor="rgba(232,176,75,0.20)" />
+            <stop offset="55%" stopColor="rgba(232,176,75,0.05)" />
             <stop offset="100%" stopColor="rgba(232,176,75,0)" />
           </radialGradient>
+          <radialGradient id="hub-fill" cx="42%" cy="34%" r="80%">
+            <stop offset="0%" stopColor="#171410" />
+            <stop offset="60%" stopColor="#0a0b0e" />
+            <stop offset="100%" stopColor="#070809" />
+          </radialGradient>
+          <linearGradient id="bark-fade" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="rgba(232,176,75,0.42)" />
+            <stop offset="50%" stopColor="rgba(232,176,75,0.10)" />
+            <stop offset="100%" stopColor="rgba(232,176,75,0.32)" />
+          </linearGradient>
+          <filter id="hub-glow" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="10" />
+          </filter>
         </defs>
 
-        <circle cx={CX} cy={CY} r={MAX_R + 22} fill="url(#core-fade)" opacity={0.6} />
+        {/* 树芯光晕 */}
+        <circle cx={CX} cy={CY} r={MAX_R + 30} fill="url(#core-fade)" opacity={0.85} />
+
+        {/* 最外圈「树皮」：一段缓慢呼吸的虚线，给整张图一个边界 */}
+        <circle
+          cx={CX}
+          cy={CY}
+          r={MAX_R + thickness / 2 + 12}
+          fill="none"
+          stroke="url(#bark-fade)"
+          strokeWidth={1}
+          strokeDasharray="1 7"
+          className="bark-ring"
+        />
 
         {/* 左侧标尺：像看树的横截面一样读年份 */}
         <g className="ruler">
           <line
             x1={RULER_X}
-            y1={CY - MAX_R}
+            y1={CY - MAX_R - 14}
             x2={RULER_X}
-            y2={CY - R0}
-            stroke="rgba(255,255,255,0.1)"
+            y2={CY - R0 + 14}
+            stroke="rgba(255,255,255,0.12)"
             strokeWidth={1}
           />
           {geometry.map(({ year, radius }) => {
@@ -94,9 +129,9 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
                 <line
                   x1={RULER_X}
                   y1={CY - radius}
-                  x2={RULER_X + 8}
+                  x2={RULER_X + (isSelected ? 11 : 8)}
                   y2={CY - radius}
-                  stroke={isSelected ? "rgba(232,176,75,0.85)" : "rgba(255,255,255,0.16)"}
+                  stroke={isSelected ? "rgba(232,176,75,0.9)" : "rgba(255,255,255,0.16)"}
                   strokeWidth={1}
                 />
                 <text
@@ -134,15 +169,25 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
                 }
               }}
             >
+              {/* 年轮底纹：三条细环模拟木质纹理，让整圈有厚度而不是一根线 */}
+              <circle cx={CX} cy={CY} r={radius} fill="none" stroke="rgba(255,255,255,0.045)" strokeWidth={thickness} />
               <circle
                 cx={CX}
                 cy={CY}
-                r={radius}
+                r={radius - thickness * 0.28}
                 fill="none"
-                stroke="rgba(255,255,255,0.045)"
-                strokeWidth={thickness}
-                className="ring-track"
+                stroke="rgba(255,255,255,0.05)"
+                strokeWidth={0.8}
               />
+              <circle
+                cx={CX}
+                cy={CY}
+                r={radius + thickness * 0.28}
+                fill="none"
+                stroke="rgba(0,0,0,0.28)"
+                strokeWidth={0.8}
+              />
+
               {arcs.map(({ stance, start, end }) => {
                 const dimmed = selectedStance && selectedStance !== stance.key && isSelected;
                 return (
@@ -152,7 +197,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
                     className="ring-arc"
                     stroke={stance.color}
                     strokeWidth={isSelected ? thickness + 2.5 : thickness}
-                    strokeOpacity={dimmed ? 0.14 : isActive ? 0.98 : 0.62}
+                    strokeOpacity={dimmed ? 0.14 : isActive ? 1 : 0.66}
                     onMouseEnter={(event) => {
                       event.stopPropagation();
                       setHoverYear(year.year);
@@ -171,23 +216,61 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
                   />
                 );
               })}
+
+              {/* 悬停/选中时补一圈细高光，强化「被拿起来」的感觉 */}
+              {isActive && (
+                <circle
+                  cx={CX}
+                  cy={CY}
+                  r={radius + thickness / 2 + 3}
+                  fill="none"
+                  stroke="rgba(232,176,75,0.35)"
+                  strokeWidth={0.8}
+                  className="ring-halo"
+                />
+              )}
             </g>
           );
         })}
 
-        <circle cx={CX} cy={CY} r={R0 - 24} fill="rgba(8,9,12,0.78)" stroke="rgba(255,255,255,0.07)" />
-        <text x={CX} y={CY - 32} textAnchor="middle" className="core-label">
+        {/* 树芯 */}
+        <circle cx={CX} cy={CY} r={R0 - 20} fill="url(#hub-fill)" stroke="rgba(255,255,255,0.08)" />
+        <circle cx={CX} cy={CY} r={R0 - 20} fill="none" stroke="rgba(232,176,75,0.10)" strokeWidth={6} filter="url(#hub-glow)" />
+
+        {/* 共识度环形仪表 */}
+        <circle
+          cx={CX}
+          cy={CY}
+          r={gaugeRadius}
+          fill="none"
+          stroke="rgba(255,255,255,0.07)"
+          strokeWidth={2.4}
+          strokeDasharray={`${(gaugeSweep / 360) * 2 * Math.PI * gaugeRadius} 999`}
+          transform={`rotate(135 ${CX} ${CY})`}
+        />
+        <circle
+          cx={CX}
+          cy={CY}
+          r={gaugeRadius}
+          fill="none"
+          stroke="#E8B04B"
+          strokeWidth={2.4}
+          strokeLinecap="round"
+          strokeDasharray={`${((gaugeEnd + 135) / 360) * 2 * Math.PI * gaugeRadius} 999`}
+          transform={`rotate(135 ${CX} ${CY})`}
+          className="hub-gauge"
+        />
+
+        <text x={CX} y={CY - 26} textAnchor="middle" className="core-label">
           {result.fromYear} — {result.toYear}
         </text>
-        <text x={CX} y={CY + 8} textAnchor="middle" className="core-year">
+        <text x={CX} y={CY + 10} textAnchor="middle" className="core-year">
           {selected?.year ?? "—"}
         </text>
-        <text x={CX} y={CY + 30} textAnchor="middle" className="core-caption">
+        <text x={CX} y={CY + 32} textAnchor="middle" className="core-caption">
           共识度 {selected?.consensus ?? "—"}
         </text>
-        <text x={CX} y={CY + 48} textAnchor="middle" className="core-caption dim">
-          {selected?.stances?.length ?? 0} 个阵营 · {selected?.count ?? 0} 条内容
-        </text>
+
       </svg>
 
       <div className="ring-readout">

@@ -115,17 +115,35 @@ select {
   pointer-events: none;
 }
 
+.landing::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    rgba(8, 9, 12, 0.97) 0%,
+    rgba(8, 9, 12, 0.92) 34%,
+    rgba(8, 9, 12, 0.55) 58%,
+    rgba(8, 9, 12, 0) 82%
+  );
+}
+
 .landing-rings {
   position: absolute;
-  right: -14vw;
-  bottom: -34vh;
-  width: 82vw;
-  height: 82vw;
-  max-width: 1100px;
-  max-height: 1100px;
-  opacity: 0.55;
+  z-index: 0;
+  right: -18vw;
+  top: 50%;
+  width: 74vw;
+  height: 74vw;
+  max-width: 1000px;
+  max-height: 1000px;
+  transform: translateY(-50%);
+  opacity: 0.78;
   pointer-events: none;
-  animation: drift 140s linear infinite;
+  animation: drift 180s linear infinite;
+  filter: blur(0.2px);
 }
 
 .landing-rings svg {
@@ -750,7 +768,7 @@ select {
 
 .core-year {
   font-family: var(--serif);
-  font-size: 46px;
+  font-size: 40px;
   fill: var(--amber);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
@@ -764,6 +782,40 @@ select {
 
 .core-caption.dim {
   fill: var(--muted-2);
+}
+
+/* 年轮的「树皮」与高光：小心思都在这里 */
+.bark-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bark-breathe 9s ease-in-out infinite;
+}
+
+@keyframes bark-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.ring-halo {
+  animation: halo-in 0.28s ease both;
+}
+
+@keyframes halo-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.hub-gauge {
+  transition: stroke-dasharray 0.85s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 .ring-readout {
@@ -1035,6 +1087,45 @@ select {
   background: var(--blue);
   box-shadow: 0 0 10px var(--blue);
   flex: none;
+}
+
+/* 面板顶部的十年曲线 */
+.spark {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.spark-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--muted-2);
+  text-transform: uppercase;
+}
+
+.spark-value {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: var(--amber);
+  text-transform: none;
+}
+
+.spark svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.spark-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: var(--muted-2);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
 }
 
 .consensus-head {
@@ -1413,7 +1504,61 @@ select {
 }
 
 .duel-divider {
+  position: relative;
   background: linear-gradient(180deg, transparent, var(--line-strong), transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.duel-vs-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: #0f1116;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.duel-source {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 10.5px;
+  color: var(--muted-2);
+  letter-spacing: 0.04em;
+}
+
+.duel-col.a .duel-source {
+  border-color: rgba(232, 176, 75, 0.22);
+  color: rgba(232, 176, 75, 0.85);
+}
+
+.duel-col.b .duel-source {
+  border-color: rgba(76, 195, 255, 0.22);
+  color: rgba(76, 195, 255, 0.85);
+}
+
+.duel-closing {
+  padding: 18px 20px;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, rgba(232, 176, 75, 0.07), rgba(232, 176, 75, 0.02));
+  border: 1px solid rgba(232, 176, 75, 0.16);
+}
+
+.duel-closing-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  color: rgba(232, 176, 75, 0.7);
+  text-transform: uppercase;
 }
 
 .duel-col .duel-year {
@@ -1442,8 +1587,8 @@ select {
 
 .duel-answer {
   margin: 0;
-  font-size: 14px;
-  line-height: 2;
+  font-size: 15px;
+  line-height: 2.05;
   color: var(--ink-2);
   text-align: justify;
 }

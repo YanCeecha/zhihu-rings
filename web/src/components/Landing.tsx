@@ -39,18 +39,45 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
       <div className="landing-glow" aria-hidden="true" />
       <div className="landing-rings" aria-hidden="true">
         <svg viewBox="0 0 800 800">
-          {Array.from({ length: 11 }).map((_, index) => (
-            <circle
-              key={index}
-              cx={400}
-              cy={400}
-              r={120 + index * 26}
-              fill="none"
-              stroke={index % 3 === 0 ? "rgba(232,176,75,0.16)" : "rgba(255,255,255,0.05)"}
-              strokeWidth={index % 3 === 0 ? 1.4 : 0.8}
-              strokeDasharray={index % 4 === 0 ? "3 9" : undefined}
-            />
-          ))}
+          {/* 品牌图形：抽象年轮，纯装饰、不带任何数据 */}
+          <circle cx={400} cy={400} r={352} fill="none" stroke="rgba(232,176,75,0.16)" strokeWidth={1} strokeDasharray="1 9" />
+          {[
+            { r: 150, seg: [0.42, 0.3, 0.28], colors: ["#D9A24C", "#5C8A98", "#B95B42"], opacity: 0.5 },
+            { r: 190, seg: [0.62, 0.38], colors: ["#5C8A98", "#D9A24C"], opacity: 0.42 },
+            { r: 230, seg: [0.25, 0.45, 0.3], colors: ["#B95B42", "#D9A24C", "#6B7280"], opacity: 0.4 },
+            { r: 270, seg: [0.55, 0.45], colors: ["#D9A24C", "#5C8A98"], opacity: 0.34 },
+            { r: 310, seg: [0.34, 0.26, 0.4], colors: ["#5C8A98", "#D9A24C", "#B95B42"], opacity: 0.26 },
+            { r: 348, seg: [0.7, 0.3], colors: ["#D9A24C", "#6B7280"], opacity: 0.2 }
+          ].map((ring, ringIndex) => {
+            const circumference = 2 * Math.PI * ring.r;
+            let offset = 0;
+            return (
+              <g key={ring.r} transform={`rotate(${-90 + ringIndex * 23} 400 400)`}>
+                {ring.seg.map((share, segIndex) => {
+                  const length = circumference * share;
+                  const dash = `${Math.max(length - 3, 1)} ${circumference}`;
+                  const dashOffset = -circumference * offset;
+                  offset += share;
+                  return (
+                    <circle
+                      key={segIndex}
+                      cx={400}
+                      cy={400}
+                      r={ring.r}
+                      fill="none"
+                      stroke={ring.colors[segIndex]}
+                      strokeWidth={ringIndex < 2 ? 9 : 7}
+                      strokeOpacity={ring.opacity}
+                      strokeDasharray={dash}
+                      strokeDashoffset={dashOffset}
+                      strokeLinecap="butt"
+                    />
+                  );
+                })}
+              </g>
+            );
+          })}
+          <circle cx={400} cy={400} r={2.5} fill="rgba(232,176,75,0.55)" />
         </svg>
       </div>
 
