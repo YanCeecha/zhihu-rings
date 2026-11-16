@@ -240,11 +240,11 @@ export function createMockClient() {
     },
 
     async answer() {
-      throw new Error("MOCK_MODE: 演示模式下不调用直答，使用规则综合");
+      throw new Error("MOCK_MODE：演示样本模式下不调用知乎直答，使用规则综合");
     },
 
     async *answerStream() {
-      throw new Error("MOCK_MODE: 演示模式下不调用直答");
+      throw new Error("MOCK_MODE：演示样本模式下不调用知乎直答");
     },
 
     async quota() {

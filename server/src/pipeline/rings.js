@@ -394,15 +394,15 @@ export async function buildRings({ client, topic, onEvent = () => {}, source = "
           turningPoints: (ai.turningPoints.length ? ai.turningPoints : rule.turningPoints).slice(0, 3)
         };
         if (ai.failures?.length) {
-          collected.warnings.push(`部分年份的直答提炼失败，已用规则综合补齐：${ai.failures.join("；")}`);
+          collected.warnings.push(`部分年份的知乎直答提炼失败，已用规则综合补齐：${ai.failures.join("；")}`);
         }
       } else {
         aiFailed = true;
-        collected.warnings.push("直答没有返回可解析的结构化结果，改用规则综合");
+        collected.warnings.push("知乎直答没有返回可解析的结构化结果，改用规则综合");
       }
     } catch (error) {
       aiFailed = true;
-      collected.warnings.push(`直答提炼失败（${error?.message ?? "未知错误"}），改用规则综合`);
+      collected.warnings.push(`知乎直答提炼失败（${error?.message ?? "未知错误"}），改用规则综合`);
     }
   }
 

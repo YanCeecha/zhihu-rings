@@ -143,7 +143,7 @@ export default function DuelModal({ open, topic, years, initialA, initialB, onCl
                   <p className="duel-oneline">{data.oneLine}</p>
                 </div>
                 <span className="duel-by">
-                  {data.generatedBy === "zhida" ? "由知乎直答基于两年真实回答生成" : "演示模式 · 基于年轮数据摘要"}
+                  {data.generatedBy === "zhida" ? "由知乎直答基于两年真实回答生成" : "演示样本 · 按年轮摘要生成"}
                 </span>
               </footer>
             </>

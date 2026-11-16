@@ -674,6 +674,24 @@ select {
   overflow: visible;
 }
 
+.ring-hint {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--muted-2);
+  opacity: 0.72;
+  user-select: none;
+}
+
+.ring-hint span + span::before {
+  content: "·";
+  margin: 0 7px;
+  opacity: 0.6;
+}
+
 .ring-group {
   cursor: pointer;
   /* 鼠标点击会让 <g> 拿到焦点，Chrome 会在 SVG 组上画默认方形焦点框，这里统一关掉 */
@@ -1895,6 +1913,11 @@ select {
 }
 
 @media (max-width: 980px) {
+  /* 触屏没有滚轮，提示里只留拖拽与双击 */
+  .ring-hint-wheel {
+    display: none;
+  }
+
   .sheet-handle {
     display: block;
     width: 44px;

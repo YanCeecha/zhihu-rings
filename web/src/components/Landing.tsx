@@ -96,7 +96,7 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
         </h1>
 
         <p className="landing-lede">
-          输入一个话题。我们把知乎十年的真实回答按年份切开，让直答提炼每一年的主流答案，
+          输入一个话题。我们把知乎十年的真实回答按年份切开，让知乎直答提炼每一年的主流答案，
           画成一圈圈「观点年轮」——你能看见共识是怎么迁移的，也能让十年前的知乎和今天的知乎当场对质。
         </p>
 

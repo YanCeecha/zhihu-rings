@@ -29,7 +29,7 @@ function describe(event: ProgressEvent): string | null {
         ? `${event.range} 已提炼出 ${event.years ?? 0} 个年份的观点阵营`
         : `已提炼 ${event.years ?? 0} 个年份的观点阵营`;
     case "synthesis_error":
-      return event.range ? `${event.range} 的直答提炼失败，改用规则综合` : "直答暂不可用，改用规则综合（会在页面上标注）";
+      return event.range ? `${event.range} 的知乎直答提炼失败，改用规则综合` : "知乎直答暂不可用，改用规则综合（会在页面上标注）";
     case "done":
       return "年轮生成完成";
     default:
@@ -158,7 +158,7 @@ export default function App() {
     if (!result) return [];
     const list = [...(result.meta.warnings ?? [])];
     if (result.meta.source === "mock") list.unshift("当前展示的是内置演示样本，配置 Access Secret 后会替换为真实社区内容");
-    if (result.meta.aiFailed) list.push("直答提炼不可用，本页观点阵营由规则综合生成");
+    if (result.meta.aiFailed) list.push("知乎直答提炼不可用，本页观点阵营由规则综合生成");
     return [...new Set(list)];
   }, [result]);
 

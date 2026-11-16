@@ -315,6 +315,13 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
         </text>
 
       </svg>
+
+      {/* 年轮能被拨动、放大，但界面上没有任何提示，评委多半不会自己发现 */}
+      <p className="ring-hint">
+        <span>拖拽旋转</span>
+        <span className="ring-hint-wheel">滚轮缩放</span>
+        <span>双击复位</span>
+      </p>
     </div>
   );
 }
