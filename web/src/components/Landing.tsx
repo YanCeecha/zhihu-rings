@@ -165,27 +165,38 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
       {loading && (
         <div className="loading-veil" role="status" aria-live="polite">
           <div className="loading-card">
-            <div className="grow-rings" aria-hidden="true">
-              <svg viewBox="0 0 200 200">
-                {[0, 1, 2, 3, 4, 5].map((index) => (
-                  <circle
-                    key={index}
-                    cx={100}
-                    cy={100}
-                    r={26 + index * 13}
-                    fill="none"
-                    stroke={index % 2 === 0 ? "rgba(232,176,75,0.85)" : "rgba(92,138,152,0.7)"}
-                    strokeWidth={index % 2 === 0 ? 5 : 4}
-                    strokeDasharray={`${200 + index * 40} 900`}
-                    className="grow-ring"
-                    style={{
-                      animationDelay: `${index * 0.22}s`,
-                      transformOrigin: "100px 100px",
-                      transform: `rotate(${index * 37}deg)`
-                    }}
-                  />
-                ))}
-              </svg>
+            <div className="loading-stage">
+              <div className="grow-rings" aria-hidden="true">
+                <svg viewBox="0 0 200 200">
+                  {[0, 1, 2, 3, 4, 5].map((index) => (
+                    <circle
+                      key={index}
+                      cx={100}
+                      cy={100}
+                      r={26 + index * 13}
+                      fill="none"
+                      stroke={index % 2 === 0 ? "rgba(232,176,75,0.85)" : "rgba(92,138,152,0.7)"}
+                      strokeWidth={index % 2 === 0 ? 5 : 4}
+                      strokeDasharray={`${200 + index * 40} 900`}
+                      className="grow-ring"
+                      style={{
+                        animationDelay: `${index * 0.22}s`,
+                        transformOrigin: "100px 100px",
+                        transform: `rotate(${index * 37}deg)`
+                      }}
+                    />
+                  ))}
+                </svg>
+              </div>
+              {/* 赛事提供的刘看山素材：等 20—40 秒时有人在旁边一起干活，比纯进度条更有人味 */}
+              <img
+                className="loading-kanshan"
+                src="/kanshan/kanshan-working.gif"
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                draggable={false}
+              />
             </div>
             <p className="loading-line">{(progress.length ? progress : PROGRESS_FALLBACK)[progress.length - 1]}</p>
           </div>

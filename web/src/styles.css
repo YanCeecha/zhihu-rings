@@ -475,6 +475,39 @@ select {
   padding: 38px 42px 34px;
 }
 
+/* 年轮生长 + 刘看山一起「干活」，等待 20—40 秒时不至于只剩一个转圈 */
+.loading-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.loading-kanshan {
+  width: 96px;
+  height: 96px;
+  display: block;
+  user-select: none;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45));
+  animation: kan-shan-bob 3.4s ease-in-out infinite;
+}
+
+@keyframes kan-shan-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-kanshan {
+    animation: none;
+  }
+}
+
 /* ==============================  ============================== */
 
 .topbar {
@@ -1692,6 +1725,25 @@ select {
 }
 
 @media (max-width: 640px) {
+  /* 窄屏把等待卡缩一圈，年轮 + 看山横向摆得下才不挤压 */
+  .loading-card {
+    padding: 30px 24px 24px;
+  }
+
+  .loading-stage {
+    gap: 10px;
+  }
+
+  .grow-rings svg {
+    width: 144px;
+    height: 144px;
+  }
+
+  .loading-kanshan {
+    width: 72px;
+    height: 72px;
+  }
+
   .landing {
     padding: 64px 18px 92px;
   }
