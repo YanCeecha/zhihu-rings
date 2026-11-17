@@ -151,6 +151,25 @@ select {
   height: 100%;
 }
 
+/* 首屏右下的刘看山：纯装饰，不参与布局与点击 */
+.landing-kanshan {
+  position: absolute;
+  right: 6vw;
+  bottom: 118px;
+  z-index: 2;
+  width: 168px;
+  pointer-events: none;
+  filter: drop-shadow(0 22px 40px rgba(0, 0, 0, 0.55));
+  animation: kan-shan-bob 4.2s ease-in-out infinite;
+}
+
+.landing-kanshan img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
 @keyframes drift {
   from {
     transform: rotate(0deg);
@@ -1744,6 +1763,11 @@ select {
     height: 72px;
   }
 
+  /* 手机首屏空间紧，看山只留在生成等待卡里 */
+  .landing-kanshan {
+    display: none;
+  }
+
   .landing {
     padding: 64px 18px 92px;
   }
@@ -1968,6 +1992,12 @@ select {
   /* 触屏没有滚轮，提示里只留拖拽与双击 */
   .ring-hint-wheel {
     display: none;
+  }
+
+  .landing-kanshan {
+    width: 112px;
+    right: 3vw;
+    bottom: 104px;
   }
 
   .sheet-handle {

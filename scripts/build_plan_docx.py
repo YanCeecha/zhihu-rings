@@ -169,7 +169,7 @@ def add_quote(document, lines):
 TABLE_WIDTHS = {
     2: [4.6, 10.6],
     3: [3.7, 5.9, 5.9],
-    4: [3.3, 4.0, 4.2, 4.0],
+    4: [3.1, 2.3, 2.3, 7.5],
     5: [3.5, 3.0, 2.8, 1.5, 4.7],
     6: [3.0, 2.6, 2.4, 2.4, 1.6, 3.5],
 }
@@ -203,7 +203,7 @@ def add_table(document, rows):
             if row_index == 0:
                 shade(cell, "EFE5CE")
             cell.vertical_alignment = 1
-    document.add_paragraph()
+    # 表格后不再补空段：靠 keep_with_next 与正文间隔，避免把末尾内容顶到下一页
 
 
 def add_code(document, lines):
@@ -271,7 +271,7 @@ def build_cover(document):
     style_paragraph(desc, after=26, line=1.8)
     add_inline(
         desc,
-        "把知乎十几年的真实回答按年份切开，用直答提炼每一年的主流答案与观点阵营，"
+        "把知乎十几年的真实回答按年份切开，用知乎直答提炼每一年的主流答案与观点阵营，"
         "画成一圈圈可下钻的观点年轮——看见共识如何迁移，也让不同年代的知乎当场对质。",
         size=11,
         color=MUTED,
@@ -282,7 +282,7 @@ def build_cover(document):
         ["参赛赛道", "AI × 知识与探索（社区 × 知识发现）"],
         ["作品形态", "Web 应用（React + Node，单容器部署，公网可访问）"],
         ["核心技术", "知乎搜索 / 全网搜索 / 知乎直答 / 知乎热榜 / 知乎 OAuth（接入中）"],
-        ["文档版本", "v1.0 · 2026-11-15"],
+        ["文档版本", "v1.1 · 2026-11-17"],
     ]
     for key, value in rows:
         paragraph = document.add_paragraph()
@@ -382,7 +382,17 @@ def build():
             index += 1
             continue
 
+        # 显式插图：@@image:<文件名>|<图注>
+        image_directive = re.match(r"^@@image:([^\s|]+)\|(.+)$", stripped)
+        if image_directive:
+            add_image(document, ROOT / "docs/images" / image_directive.group(1), image_directive.group(2))
+            index += 1
+            continue
+
         if stripped.startswith("## "):
+            # 交付清单单独起一页，避免最后只剩两行孤零零挂在页末
+            if stripped.startswith("## 11."):
+                document.add_page_break()
             add_heading(document, stripped[3:].strip(), 1)
             if stripped.startswith("## 2.") and "rings" not in image_inserted:
                 add_image(document, ROOT / "docs/images/rings.png", "图 1　年轮主视图：径向为时间，角度为阵营份额")
@@ -402,7 +412,7 @@ def build():
                 index += 1
             add_quote(document, buffer)
             if "duel" not in image_inserted:
-                add_image(document, ROOT / "docs/images/duel.png", "图 2　跨时空对质：2014 年与 2026 年的知乎分别作答")
+                add_image(document, ROOT / "docs/images/duel.png", "图 3　跨时空对质：2014 年与 2026 年的知乎分别作答")
                 image_inserted.add("duel")
             continue
 

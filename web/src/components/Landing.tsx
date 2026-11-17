@@ -88,6 +88,11 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
         </svg>
       </div>
 
+      {/* 赛事官方的刘看山素材：站在首屏右下角打个招呼，让冷启动也有社区感 */}
+      <div className="landing-kanshan" aria-hidden="true">
+        <img src="/kanshan/kanshan-hello.gif" alt="" decoding="async" draggable={false} />
+      </div>
+
       <div className="landing-inner">
         <h1 className="landing-title">
           同一个问题，
