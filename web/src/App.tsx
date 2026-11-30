@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchHealth, fetchTopics, generateRings } from "./api";
 import Landing from "./components/Landing";
+import DanmakuLayer from "./components/DanmakuLayer";
 import RingChart from "./components/RingChart";
 import DetailPanel from "./components/DetailPanel";
 import DuelModal from "./components/DuelModal";
+import VerdictBar from "./components/VerdictBar";
 import ShareCard from "./components/ShareCard";
 import AuthButton from "./components/AuthButton";
 import ThemeToggle from "./components/ThemeToggle";
@@ -30,6 +32,10 @@ function describe(event: ProgressEvent): string | null {
         : `已提炼 ${event.years ?? 0} 个年份的观点阵营`;
     case "synthesis_error":
       return event.range ? `${event.range} 的知乎直答提炼失败，改用规则综合` : "知乎直答暂不可用，改用规则综合（会在页面上标注）";
+    case "advice_start":
+      return "正在把十圈共识翻译成「今年还怎么用」…";
+    case "advice_done":
+      return event.generatedBy === "zhida" ? "决策卡已生成（知乎直答）" : "决策卡已生成（规则版）";
     case "done":
       return "年轮生成完成";
     default:
@@ -174,6 +180,17 @@ export default function App() {
             <AuthButton auth={auth} onChange={setAuth} />
             <ThemeToggle theme={theme} onToggle={() => setTheme(theme === "dark" ? "amber" : "dark")} />
           </div>
+          {/* 热榜弹幕：点一条就直接生成那个话题的年轮 */}
+          <DanmakuLayer
+            items={topics?.hot ?? []}
+            paused={loading}
+            onSelect={(item) => {
+              // 热榜标题在服务端被截断过，检索要用完整标题，别把「…」带进搜索
+              const query = (item.full ?? item.topic).replace(/…$/, "");
+              setInput(query);
+              void run(query);
+            }}
+          />
           <Landing
             value={input}
             onChange={setInput}
@@ -261,6 +278,14 @@ export default function App() {
               />
             </aside>
           </main>
+
+          <VerdictBar
+            advice={result.advice}
+            onJumpYear={(year) => {
+              setSelectedYear(year);
+              setSelectedStance(null);
+            }}
+          />
 
           <DuelModal
             open={duelOpen}

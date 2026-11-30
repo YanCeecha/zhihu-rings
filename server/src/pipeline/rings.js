@@ -1,4 +1,5 @@
-import { synthesizeRings } from "./llm.js";
+import { synthesizeRings, synthesizeAdvice } from "./llm.js";
+import { ruleAdvice } from "./advice.js";
 import { config, log } from "../config.js";
 
 const MIN_YEAR = 2011; // 知乎上线年份
@@ -368,6 +369,7 @@ function composeSummary(years, turningPoints) {
 }
 
 export async function buildRings({ client, topic, onEvent = () => {}, source = "live" }) {
+  const startedAt = Date.now();
   const collected = await collect({ client, topic, onEvent });
   const buckets = bucketByYear(collected.items, topic);
 
@@ -430,6 +432,29 @@ export async function buildRings({ client, topic, onEvent = () => {}, source = "
     .sort((a, b) => b.votes - a.votes)
     .slice(0, 160);
 
+  // 决策层：年轮把「变了什么」说清楚之后，再回答「这件事今天还怎么用」。
+  // 规则版先算，直答只负责润色；直答失败不写进 warnings —— 决策卡有兜底，不打断体验。
+  let advice = ruleAdvice({ topic, years, turningPoints: synthesis.turningPoints });
+  let adviceMs = 0;
+  if (advice && source === "live") {
+    const adviceStartedAt = Date.now();
+    onEvent({ type: "advice_start" });
+    try {
+      const polished = await synthesizeAdvice({
+        client,
+        topic,
+        years,
+        turningPoints: synthesis.turningPoints
+      });
+      if (polished) advice = { ...polished, basis: advice.basis };
+    } catch (error) {
+      log("advice failed", error?.message);
+    }
+    adviceMs = Date.now() - adviceStartedAt;
+    log("advice", `${advice.generatedBy} · ${adviceMs}ms`);
+    onEvent({ type: "advice_done", generatedBy: advice.generatedBy });
+  }
+
   // 站内占比过低时如实提示：结论更多来自站外内容，不是「知乎共识」
   const zhihuCount = allItems.filter((entry) => entry.source === "zhihu").length;
   const zhihuShare = allItems.length ? zhihuCount / allItems.length : 0;
@@ -447,11 +472,14 @@ export async function buildRings({ client, topic, onEvent = () => {}, source = "
     turningPoints: synthesis.turningPoints,
     years,
     evidence,
+    advice,
     meta: {
       source,
       generatedAt: new Date().toISOString(),
       model: source === "live" ? config.zhidaModel : null,
       aiFailed,
+      // 耗时拆开记：决策卡是一次额外直答，慢了要能一眼看出来
+      timings: { totalMs: Date.now() - startedAt, adviceMs },
       warnings: collected.warnings,
       stats: {
         items: allItems.length,

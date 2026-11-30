@@ -104,14 +104,20 @@ select {
 
 .landing-glow {
   position: absolute;
-  width: 780px;
-  height: 780px;
+  width: 820px;
+  height: 820px;
   border-radius: 50%;
-  top: -220px;
+  top: -240px;
   left: 50%;
   transform: translateX(-50%);
-  background: radial-gradient(circle, rgba(232, 176, 75, 0.14), transparent 66%);
-  filter: blur(20px);
+  background: radial-gradient(
+    circle,
+    rgba(232, 176, 75, 0.13) 0%,
+    rgba(232, 176, 75, 0.07) 32%,
+    rgba(232, 176, 75, 0.028) 52%,
+    transparent 72%
+  );
+  filter: blur(46px);
   pointer-events: none;
 }
 
@@ -123,10 +129,11 @@ select {
   pointer-events: none;
   background: linear-gradient(
     100deg,
-    rgba(8, 9, 12, 0.97) 0%,
-    rgba(8, 9, 12, 0.92) 34%,
-    rgba(8, 9, 12, 0.55) 58%,
-    rgba(8, 9, 12, 0) 82%
+    rgba(8, 9, 12, 0.985) 0%,
+    rgba(8, 9, 12, 0.965) 42%,
+    rgba(8, 9, 12, 0.82) 60%,
+    rgba(8, 9, 12, 0.3) 78%,
+    rgba(8, 9, 12, 0) 92%
   );
 }
 
@@ -140,15 +147,18 @@ select {
   max-width: 1000px;
   max-height: 1000px;
   transform: translateY(-50%);
-  opacity: 0.78;
+  opacity: 0.5;
   pointer-events: none;
   animation: drift 180s linear infinite;
-  filter: blur(0.2px);
+  /* 边缘径向渐隐，避免弧线被视口直角裁断 */
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 44%, rgba(0, 0, 0, 0.5) 64%, transparent 84%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 44%, rgba(0, 0, 0, 0.5) 64%, transparent 84%);
 }
 
 .landing-rings svg {
   width: 100%;
   height: 100%;
+  shape-rendering: geometricPrecision;
 }
 
 /* 首屏右下的刘看山：纯装饰，不参与布局与点击 */
@@ -157,10 +167,24 @@ select {
   right: 6vw;
   bottom: 118px;
   z-index: 2;
-  width: 168px;
+  width: 182px;
   pointer-events: none;
-  filter: drop-shadow(0 22px 40px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 26px 30px rgba(0, 0, 0, 0.6));
   animation: kan-shan-bob 4.2s ease-in-out infinite;
+}
+
+/* 给悬浮的吉祥物一个接触面，避免「贴图浮着」 */
+.landing-kanshan::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  width: 72%;
+  height: 16px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.5), transparent 72%);
+  filter: blur(5px);
 }
 
 .landing-kanshan img {
@@ -211,6 +235,7 @@ select {
   line-height: 1.16;
   letter-spacing: 0.01em;
   color: var(--ink);
+  text-wrap: balance;
 }
 
 .landing-title em {
@@ -222,23 +247,63 @@ select {
 }
 
 .landing-lede {
-  max-width: 620px;
-  margin: 26px 0 38px;
-  font-size: 15px;
-  line-height: 1.95;
+  max-width: 560px;
+  margin: 24px 0 24px;
+  font-size: 17px;
+  line-height: 1.9;
   color: var(--ink-2);
+  text-wrap: pretty;
 }
 
+/* 核心差异点：共识度量化与转折点检测，单独一行立住 */
+.landing-proof {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  max-width: 660px;
+  margin: 0 0 22px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.landing-proof b {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  color: rgba(239, 224, 198, 0.86);
+}
+
+.landing-proof b::before {
+  content: "✓";
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  font-size: 8.5px;
+  line-height: 1;
+  color: #1a1204;
+  background: rgba(232, 176, 75, 0.88);
+}
+
+
 .search-bar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
   height: 66px;
-  padding: 0 8px 0 22px;
+  padding: 0 10px 0 22px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(14px);
+  background: linear-gradient(180deg, rgba(26, 28, 35, 0.94), rgba(16, 18, 23, 0.92));
+  border: 1px solid rgba(232, 176, 75, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 20px 50px -28px rgba(0, 0, 0, 0.95);
+  backdrop-filter: blur(16px);
   transition: border-color 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
 }
 
@@ -324,11 +389,16 @@ select {
   padding: 9px 16px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.025);
-  font-size: 13.5px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 13px;
   color: var(--ink-2);
   transition: all 0.22s ease;
-  max-width: min(100%, 340px);
+  max-width: min(100%, 240px);
+}
+
+/* 文本单独成块才会触发 ellipsis，避免 flex 容器把文字硬切成半个字 */
+.chip-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -341,16 +411,18 @@ select {
   transform: translateY(-1px);
 }
 
+/* 热榜话题：沿用琥珀主色，不再引入游离的冷蓝 */
 .chip.is-hot {
-  border-color: rgba(76, 195, 255, 0.24);
+  border-color: rgba(232, 176, 75, 0.26);
 }
 
 .chip-dot {
+  flex: none;
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--blue);
-  box-shadow: 0 0 10px var(--blue);
+  background: var(--amber);
+  box-shadow: 0 0 10px rgba(232, 176, 75, 0.85);
 }
 
 .recent {
@@ -1776,8 +1848,20 @@ select {
     line-height: 1.28;
   }
   .landing-lede {
-    font-size: 13.5px;
+    font-size: 14.5px;
     line-height: 1.85;
+    margin: 18px 0 18px;
+  }
+  /* 窄屏按行堆叠差异点，保持三条都完整可读 */
+  .landing-proof {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 20px;
+    font-size: 12.5px;
+  }
+  .landing-proof b {
+    font-size: 12.5px;
   }
   .chip {
     max-width: 100%;
@@ -2198,15 +2282,45 @@ select {
 :root[data-theme="amber"] .landing::before {
   background: linear-gradient(
     100deg,
-    rgba(243, 230, 205, 0.97) 0%,
-    rgba(243, 230, 205, 0.92) 34%,
-    rgba(243, 230, 205, 0.5) 58%,
-    rgba(243, 230, 205, 0) 82%
+    rgba(243, 230, 205, 0.985) 0%,
+    rgba(243, 230, 205, 0.965) 42%,
+    rgba(243, 230, 205, 0.82) 60%,
+    rgba(243, 230, 205, 0.3) 78%,
+    rgba(243, 230, 205, 0) 92%
   );
 }
 
+/* 浅色主题下差异点行必须反相，否则浅金文字压在米色底上不可读 */
+:root[data-theme="amber"] .landing-proof {
+  color: rgba(74, 50, 24, 0.62);
+}
+
+:root[data-theme="amber"] .landing-proof b {
+  color: #4a3b2a;
+}
+
+:root[data-theme="amber"] .landing-proof b::before {
+  color: #fdf6e8;
+  background: rgba(176, 116, 31, 0.95);
+}
+
+:root[data-theme="amber"] .search-bar {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 18px 44px -30px rgba(74, 50, 24, 0.55);
+  border-color: rgba(176, 116, 31, 0.32);
+}
+
+:root[data-theme="amber"] .landing-kanshan::after {
+  background: radial-gradient(ellipse at center, rgba(74, 50, 24, 0.26), transparent 72%);
+}
+
 :root[data-theme="amber"] .landing-glow {
-  background: radial-gradient(circle, rgba(176, 116, 31, 0.22), transparent 66%);
+  background: radial-gradient(
+    circle,
+    rgba(176, 116, 31, 0.2) 0%,
+    rgba(176, 116, 31, 0.1) 32%,
+    rgba(176, 116, 31, 0.04) 52%,
+    transparent 72%
+  );
 }
 
 :root[data-theme="amber"] .duel-panel,
@@ -2267,4 +2381,589 @@ select {
 
 .ring-canvas {
   outline: none;
+}
+
+/* ==========================================================================
+   悬浮弹幕层 · 知乎热榜
+   整层不拦截鼠标，只有单条弹幕可点；位移用 transform 避免重排
+   ========================================================================== */
+
+.danmaku-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0.85;
+}
+
+.danmaku-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  display: inline-block;
+  max-width: 46ch;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(16, 18, 23, 0.72);
+  backdrop-filter: blur(6px);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  will-change: transform;
+  animation-name: danmaku-fly;
+  animation-duration: var(--fly);
+  animation-timing-function: linear;
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
+  transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+}
+
+/* 从视口右外侧进入，一直走到完全移出左侧 */
+@keyframes danmaku-fly {
+  from {
+    transform: translateX(100vw);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+/* 鼠标悬停整层时所有弹幕暂停 */
+.danmaku-layer.is-hovering .danmaku-item {
+  animation-play-state: paused;
+}
+
+.danmaku-item:hover {
+  opacity: 1;
+  color: var(--ink);
+  border-color: rgba(232, 176, 75, 0.55);
+  background: rgba(232, 176, 75, 0.14);
+  /* 放大要叠加在位移之上，否则会把 translateX 覆盖掉 */
+  scale: 1.05;
+}
+
+/* 点击反馈：高亮脉冲一次，飞行动画继续按 --fly 走 */
+.danmaku-item.is-pulse {
+  animation-name: danmaku-fly, danmaku-pulse;
+  animation-duration: var(--fly), 0.52s;
+  animation-timing-function: linear, ease-out;
+  animation-iteration-count: 1, 1;
+  animation-fill-mode: forwards, none;
+}
+
+@keyframes danmaku-pulse {
+  0% {
+    border-color: rgba(232, 176, 75, 0.9);
+    box-shadow: 0 0 0 0 rgba(232, 176, 75, 0.55);
+    background: rgba(232, 176, 75, 0.3);
+  }
+  100% {
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 0 0 16px rgba(232, 176, 75, 0);
+    background: rgba(16, 18, 23, 0.72);
+  }
+}
+
+/* 降级形态：prefers-reduced-motion 下的右下角静态列表 */
+.danmaku-fallback {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 50;
+  width: 268px;
+  max-height: 46vh;
+  padding: 14px 8px 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 24px 60px -34px rgba(0, 0, 0, 0.9);
+}
+
+.danmaku-fallback-head {
+  margin-bottom: 8px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.danmaku-fallback ul {
+  margin: 0;
+  padding: 0 6px 0 0;
+  list-style: none;
+  max-height: 36vh;
+  overflow-y: auto;
+}
+
+.danmaku-fallback li + li {
+  margin-top: 2px;
+}
+
+.danmaku-fallback button {
+  display: block;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  font-size: 13px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.danmaku-fallback button:hover {
+  background: rgba(232, 176, 75, 0.12);
+  color: var(--ink);
+}
+
+/* 窄屏不渲染弹幕层（组件层已返回 null，这里兜底） */
+@media (max-width: 767px) {
+  .danmaku-layer,
+  .danmaku-fallback {
+    display: none;
+  }
+}
+
+/* 浅色主题下的弹幕配色 */
+:root[data-theme="amber"] .danmaku-item {
+  border-color: rgba(74, 50, 24, 0.16);
+  background: rgba(255, 255, 255, 0.78);
+  color: #4a3b2a;
+}
+
+:root[data-theme="amber"] .danmaku-item:hover {
+  border-color: rgba(176, 116, 31, 0.5);
+  background: rgba(246, 236, 216, 0.95);
+  color: #2c2318;
+}
+
+/* ============================== 决策卡（底部常驻横条） ==============================
+   年轮回答「变了什么」，决策卡回答「这件事今天还怎么用」。
+   常驻在页面底部：不抢年轮焦点，但一眼能看见；点开才展开三段判断。 */
+
+.verdict {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 35;
+  pointer-events: none;
+}
+
+.verdict-inner {
+  display: flex;
+  flex-direction: column-reverse; /* 展开时卡片向上长，横条留在原位 */
+  align-items: stretch;
+}
+
+.verdict-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 34;
+  border: 0;
+  padding: 0;
+  background: rgba(4, 5, 8, 0.58);
+  cursor: pointer;
+  animation: verdict-fade 0.24s ease;
+}
+
+.verdict-bar {
+  pointer-events: auto;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px clamp(16px, 4vw, 42px);
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+  background: linear-gradient(180deg, rgba(13, 15, 20, 0.92), rgba(7, 8, 11, 0.99));
+  backdrop-filter: blur(16px);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.verdict-bar:hover {
+  background: linear-gradient(180deg, rgba(20, 23, 30, 0.94), rgba(9, 10, 14, 0.99));
+}
+
+.verdict-tag {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 176, 75, 0.44);
+  background: rgba(232, 176, 75, 0.12);
+  color: var(--amber);
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+}
+
+.verdict-teaser {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--ink);
+  opacity: 0.92;
+}
+
+.verdict-more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.verdict-chevron {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 5px solid currentColor;
+  transition: transform 0.22s ease;
+}
+
+.verdict.is-open .verdict-chevron {
+  transform: rotate(180deg);
+}
+
+.verdict-body {
+  pointer-events: auto;
+  width: min(1180px, calc(100% - 28px));
+  margin: 0 auto;
+  max-height: min(68vh, 580px);
+  overflow-y: auto;
+  padding: 24px 28px 22px;
+  border: 1px solid var(--line-strong);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--panel-solid);
+  box-shadow: 0 -22px 60px rgba(0, 0, 0, 0.5);
+  animation: verdict-rise 0.26s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.verdict-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.verdict-eyebrow {
+  display: block;
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.verdict-question {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(19px, 2.1vw, 25px);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.verdict-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+.verdict-close:hover {
+  color: var(--ink);
+  border-color: var(--amber);
+}
+
+.verdict-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 16px 0 4px;
+}
+
+.verdict-col {
+  padding: 14px 16px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.verdict-col h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.verdict-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 10.5px;
+  line-height: 1;
+}
+
+.verdict-col.is-expired .verdict-mark {
+  background: rgba(185, 91, 66, 0.18);
+  color: var(--coral);
+}
+
+.verdict-col.is-still .verdict-mark {
+  background: rgba(232, 176, 75, 0.16);
+  color: var(--amber);
+}
+
+.verdict-col.is-fork .verdict-mark {
+  background: rgba(76, 195, 255, 0.14);
+  color: var(--blue);
+}
+
+.verdict-col ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.verdict-col li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line-strong);
+}
+
+.verdict-col.is-expired li {
+  border-left-color: rgba(185, 91, 66, 0.5);
+}
+
+.verdict-col.is-still li {
+  border-left-color: rgba(232, 176, 75, 0.5);
+}
+
+.verdict-col li b {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.verdict-col li span {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.verdict-empty {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.verdict-tension {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.verdict-jump {
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--amber);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.verdict-jump:hover {
+  text-decoration: underline;
+}
+
+.verdict-move {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(232, 176, 75, 0.24);
+  background: var(--amber-dim);
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.verdict-move span {
+  flex: none;
+  font-size: 11.5px;
+  letter-spacing: 0.16em;
+  color: var(--amber);
+}
+
+/* 底部横条会盖住面板最后一屏，给滚到底的内容留出空白 */
+.view-rings .detail-panel {
+  padding-bottom: 96px;
+}
+
+.view-rings .stage {
+  padding-bottom: 78px;
+}
+
+@keyframes verdict-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes verdict-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 浅色（琥珀）主题：横条不能是深色玻璃，否则像贴错主题 */
+:root[data-theme="amber"] .verdict-bar {
+  background: linear-gradient(180deg, rgba(251, 242, 223, 0.95), rgba(243, 230, 205, 0.99));
+}
+
+:root[data-theme="amber"] .verdict-bar:hover {
+  background: linear-gradient(180deg, rgba(253, 246, 232, 0.98), rgba(246, 235, 212, 0.99));
+}
+
+:root[data-theme="amber"] .verdict-scrim {
+  background: rgba(60, 44, 24, 0.28);
+}
+
+:root[data-theme="amber"] .verdict-body {
+  box-shadow: 0 -20px 50px rgba(74, 50, 24, 0.22);
+}
+
+:root[data-theme="amber"] .verdict-col {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+@media (max-width: 980px) {
+  .verdict-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .verdict-body {
+    max-height: 74vh;
+    padding: 18px 16px 16px;
+  }
+
+  .verdict-teaser {
+    font-size: 13px;
+  }
+
+  .verdict-more {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .verdict-teaser {
+    display: none;
+  }
+
+  .view-rings .stage {
+    padding-bottom: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verdict-body,
+  .verdict-scrim {
+    animation: none;
+  }
+}
+
+/* 决策卡常驻横条会压住页面最后 40px：年轮区与右侧面板都按「减去横条」计算高度 */
+.view-rings .panel {
+  height: calc(100vh - 120px);
+  max-height: calc(100vh - 120px);
+}
+
+.view-rings .detail-panel {
+  padding-bottom: 40px;
+}
+
+/* 窄屏兜底：卡片内容再长也不许把决策卡撑出视口 */
+.verdict-body {
+  box-sizing: border-box;
+  max-width: calc(100vw - 20px);
+  overflow-x: hidden;
+}
+
+.verdict-head {
+  flex-wrap: wrap;
+}
+
+.verdict-question {
+  overflow-wrap: anywhere;
+}
+
+.verdict-grid,
+.verdict-col {
+  min-width: 0;
+}
+
+.verdict-col li b,
+.verdict-col li span,
+.verdict-tension,
+.verdict-move {
+  overflow-wrap: anywhere;
+}
+
+.verdict-move {
+  flex-wrap: wrap;
 }

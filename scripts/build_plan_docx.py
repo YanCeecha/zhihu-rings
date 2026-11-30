@@ -258,7 +258,7 @@ def build_cover(document):
 
     subtitle = document.add_paragraph()
     style_paragraph(subtitle, after=10, line=1.2)
-    run = subtitle.add_run("一个问题，十年答案")
+    run = subtitle.add_run("你要做的决定，十年前有人替你试过")
     set_east_asian(run, HEAD_FONT)
     run.font.size = Pt(22)
     run.font.color.rgb = AMBER
@@ -271,8 +271,9 @@ def build_cover(document):
     style_paragraph(desc, after=26, line=1.8)
     add_inline(
         desc,
-        "把知乎十几年的真实回答按年份切开，用知乎直答提炼每一年的主流答案与观点阵营，"
-        "画成一圈圈可下钻的观点年轮——看见共识如何迁移，也让不同年代的知乎当场对质。",
+        "把知乎十年的真实回答按年份切开，用知乎直答提炼每一年的主流答案与观点阵营，"
+        "再用信息熵算出每一年的共识强度并自动标出转折年份，最后给出一张决策卡——"
+        "哪些论据已经不能用了、哪些穿越十年依然成立、今天真正的分歧在哪。",
         size=11,
         color=MUTED,
     )
@@ -282,7 +283,7 @@ def build_cover(document):
         ["参赛赛道", "AI × 知识与探索（社区 × 知识发现）"],
         ["作品形态", "Web 应用（React + Node，单容器部署，公网可访问）"],
         ["核心技术", "知乎搜索 / 全网搜索 / 知乎直答 / 知乎热榜 / 知乎 OAuth（接入中）"],
-        ["文档版本", "v1.1 · 2026-11-17"],
+        ["文档版本", "v2.0 · 2026-11-17"],
     ]
     for key, value in rows:
         paragraph = document.add_paragraph()
@@ -391,7 +392,7 @@ def build():
 
         if stripped.startswith("## "):
             # 交付清单单独起一页，避免最后只剩两行孤零零挂在页末
-            if stripped.startswith("## 11."):
+            if stripped.startswith("## 12."):
                 document.add_page_break()
             add_heading(document, stripped[3:].strip(), 1)
             if stripped.startswith("## 2.") and "rings" not in image_inserted:
@@ -412,7 +413,7 @@ def build():
                 index += 1
             add_quote(document, buffer)
             if "duel" not in image_inserted:
-                add_image(document, ROOT / "docs/images/duel.png", "图 3　跨时空对质：2014 年与 2026 年的知乎分别作答")
+                add_image(document, ROOT / "docs/images/duel.png", "图 4　跨时空对质：2014 年与 2026 年的知乎分别作答")
                 image_inserted.add("duel")
             continue
 

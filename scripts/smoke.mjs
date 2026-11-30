@@ -54,6 +54,25 @@ check(
 );
 check("时间轴有总述", typeof result?.summary === "string" && result.summary.length > 10);
 
+const advice = result?.advice;
+check(
+  "决策卡四段齐全",
+  Boolean(
+    advice &&
+      Array.isArray(advice.expired) &&
+      Array.isArray(advice.stillTrue) &&
+      typeof advice.tension === "string" &&
+      advice.tension.length > 5 &&
+      typeof advice.move === "string" &&
+      advice.move.length > 5
+  ),
+  advice ? `${advice.generatedBy} · 过期 ${advice.expired.length} / 仍成立 ${advice.stillTrue.length}` : "缺少 advice 字段"
+);
+check(
+  "决策卡不越过年轮范围",
+  Boolean(advice?.basis && advice.basis.fromYear === result.fromYear && advice.basis.toYear === result.toYear)
+);
+
 const poster = await fetch(`${base}/api/poster?topic=${encodeURIComponent(topic)}`);
 const posterText = await poster.text();
 check("分享卡是 SVG", poster.ok && posterText.startsWith("<svg") && posterText.includes("<text"));

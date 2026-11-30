@@ -36,6 +36,25 @@ export type YearRing = {
 
 export type TurningPoint = { year: number; note: string };
 
+/** 决策卡：把十年共识翻译成「今年还怎么用」的四段判断（规则版/直答版同构） */
+export type AdviceItem = { text: string; note?: string };
+
+export type Advice = {
+  question: string;
+  expired: AdviceItem[];
+  stillTrue: AdviceItem[];
+  tension: string;
+  move: string;
+  generatedBy: "zhida" | "rule";
+  basis?: {
+    fromYear: number;
+    toYear: number;
+    years: number;
+    consensus: number;
+    turningPoints: number[];
+  } | null;
+};
+
 export type RingResult = {
   topic: string;
   fromYear: number;
@@ -44,6 +63,7 @@ export type RingResult = {
   turningPoints: TurningPoint[];
   years: YearRing[];
   evidence: Evidence[];
+  advice?: Advice | null;
   meta: {
     source: "live" | "mock";
     generatedAt: string;
@@ -58,7 +78,7 @@ export type RingResult = {
 export type TopicGroup = {
   source: string;
   curated: { topic: string; hint: string }[];
-  hot: { topic: string; hint: string }[];
+  hot: { topic: string; hint: string; full?: string }[];
 };
 
 export type ProgressEvent = {

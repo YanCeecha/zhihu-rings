@@ -119,8 +119,8 @@ async function generateRings({ topic, onEvent }) {
   }
 }
 
-// 管线逻辑变化时提升版本号，自动让旧缓存失效
-const RINGS_VERSION = 7;
+// 管线逻辑变化时提升版本号，自动让旧缓存失效（v9：决策卡改用直答整理版（保留规则兜底））
+const RINGS_VERSION = 9;
 
 app.get("/api/rings", rateLimit({ max: 40 }), async (req, res) => {
   const rawTopic = String(req.query.topic ?? "").trim();

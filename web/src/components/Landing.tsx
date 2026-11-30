@@ -26,9 +26,19 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
     ...(topics?.hot ?? []).slice(0, 3).map((entry) => ({ ...entry, kind: "hot" as const }))
   ];
 
+  // 热榜标题常常是一整句长问句，首屏只保留到第一个断句，避免胶囊被硬切成半个字
+  const chipLabel = (topic: string) => {
+    const head = topic.split(/[，,。？?！!、：:]/)[0] ?? topic;
+    const label = head.length >= 6 ? head : topic;
+    return label.length > 13 ? `${label.slice(0, 13)}…` : label;
+  };
+
   const recent: string[] = (() => {
     try {
-      return JSON.parse(window.localStorage.getItem("rings:recent") ?? "[]");
+      const stored: string[] = JSON.parse(window.localStorage.getItem("rings:recent") ?? "[]");
+      // 与上方推荐话题去重，避免同一个话题在首屏出现两次
+      const shown = new Set(chips.map((chip) => chip.topic));
+      return stored.filter((entry) => !shown.has(entry));
     } catch {
       return [];
     }
@@ -50,12 +60,12 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
             strokeDasharray="1 9"
           />
           {[
-            { r: 150, seg: [0.42, 0.3, 0.28], colors: ["#D9A24C", "#5C8A98", "#B95B42"], opacity: 0.5 },
-            { r: 190, seg: [0.62, 0.38], colors: ["#5C8A98", "#D9A24C"], opacity: 0.42 },
-            { r: 230, seg: [0.25, 0.45, 0.3], colors: ["#B95B42", "#D9A24C", "#6B7280"], opacity: 0.4 },
-            { r: 270, seg: [0.55, 0.45], colors: ["#D9A24C", "#5C8A98"], opacity: 0.34 },
-            { r: 310, seg: [0.34, 0.26, 0.4], colors: ["#5C8A98", "#D9A24C", "#B95B42"], opacity: 0.26 },
-            { r: 348, seg: [0.7, 0.3], colors: ["#D9A24C", "#6B7280"], opacity: 0.2 }
+            { r: 150, seg: [0.42, 0.3, 0.28], colors: ["#D9A24C", "#8A7250", "#B95B42"], opacity: 0.5 },
+            { r: 190, seg: [0.62, 0.38], colors: ["#7E6A4E", "#D9A24C"], opacity: 0.42 },
+            { r: 230, seg: [0.25, 0.45, 0.3], colors: ["#B95B42", "#D9A24C", "#6E6250"], opacity: 0.4 },
+            { r: 270, seg: [0.55, 0.45], colors: ["#D9A24C", "#8A7250"], opacity: 0.34 },
+            { r: 310, seg: [0.34, 0.26, 0.4], colors: ["#7E6A4E", "#D9A24C", "#B95B42"], opacity: 0.26 },
+            { r: 348, seg: [0.7, 0.3], colors: ["#D9A24C", "#6E6250"], opacity: 0.2 }
           ].map((ring, ringIndex) => {
             const circumference = 2 * Math.PI * ring.r;
             let offset = 0;
@@ -95,14 +105,21 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
 
       <div className="landing-inner">
         <h1 className="landing-title">
-          同一个问题，
+          你要做的决定，
           <br />
-          <em>知乎人改了多少次答案</em>
+          <em>十年前有人替你试过</em>
         </h1>
 
         <p className="landing-lede">
-          输入一个话题。我们把知乎十年的真实回答按年份切开，让知乎直答提炼每一年的主流答案，
-          画成一圈圈「观点年轮」——你能看见共识是怎么迁移的，也能让十年前的知乎和今天的知乎当场对质。
+          输入一个话题。我们把知乎十年的真实回答按年份切开，算出每一年的共识强度，
+          标出它在哪一年发生转折，最后给一张决策卡：哪些论据已经失效、哪些穿越十年依然成立。
+        </p>
+
+        <p className="landing-proof">
+          <b>共识度由信息熵计算，跨年可比</b>
+          <b>转折年份自动检测</b>
+          <b>决策卡：论据过期了没有</b>
+          <b>每条主张可点回知乎原文</b>
         </p>
 
         <form className="search-bar" onSubmit={submit}>
@@ -139,10 +156,10 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
                 onSubmit(chip.topic);
               }}
               disabled={loading}
-              title={chip.hint}
+              title={chip.kind === "hot" ? chip.topic : chip.hint}
             >
               {chip.kind === "hot" && <i className="chip-dot" />}
-              {chip.topic}
+              <span className="chip-text">{chipLabel(chip.topic)}</span>
             </button>
           ))}
         </div>
