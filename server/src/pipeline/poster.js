@@ -126,6 +126,13 @@ export function renderPoster({ result, year }) {
   const headlineLines = wrap(target.headline, 13, 2);
   const summaryLines = wrap(result.summary, 26, 2);
 
+  // 决策卡进海报：只放一句「所以怎么读这份年轮」的行动提示 + 生成来源标注。
+  // 海报是转发物料，三段判断太密——完整判断让读者点开深链看。
+  const advice = result.advice ?? null;
+  const verdictLines = advice?.move ? wrap(advice.move, 34, 2) : [];
+  const verdictSource =
+    advice?.generatedBy === "zhida" ? "知乎直答生成" : advice ? "规则生成" : "";
+
   const stanceChips = target.stances
     .slice(0, 3)
     .map((stance, index) => {
@@ -197,6 +204,27 @@ export function renderPoster({ result, year }) {
   </g>
   ${stanceChips}
 
+  ${(() => {
+    if (!verdictLines.length) return "";
+    const kickerY = 1352;
+    const lineStartY = 1394;
+    const lineGap = 34;
+    const verdictText = verdictLines
+      .map(
+        (line, index) =>
+          `<text x="72" y="${lineStartY + index * lineGap}" font-size="25" fill="rgba(244,239,230,0.92)">${escapeXml(line)}</text>`
+      )
+      .join("");
+    return `
+  <line x1="72" y1="1330" x2="${W - 72}" y2="1330" stroke="rgba(232,176,75,0.26)" stroke-width="1" />
+  <g font-family="'PingFang SC',system-ui,sans-serif">
+    <text x="72" y="${kickerY}" font-size="16" letter-spacing="3" fill="rgba(232,176,75,0.85)">决策卡 · 这条论据今天还能不能用</text>
+    <text x="${W - 72}" y="${kickerY}" text-anchor="end" font-size="14" fill="rgba(244,239,230,0.38)">${verdictSource}</text>
+  </g>
+  <g font-family="'Songti SC','Noto Serif SC',serif">
+    ${verdictText}
+  </g>`;
+  })()}
 
 </svg>`;
 }

@@ -81,7 +81,7 @@ export default function ShareCard({ open, topic, year, onClose }: Props) {
           <img className="share-poster" src={posterUrl} alt={`${topic} 的观点年轮分享卡`} />
           <div className="share-side">
             <p className="share-hint">
-              分享卡会带上话题、{year ?? "最新"} 年的主流答案、共识度与阵营占比。下载后可以直接发到朋友圈、小红书或知乎想法。
+              分享卡会带上话题、{year ?? "最新"} 年的主流答案、共识度、阵营占比，以及底部的决策卡（这条论据今天还能不能用）。下载后可以直接发到朋友圈、小红书或知乎想法。
             </p>
             <a className="button button-primary" href={posterUrl} download={`知乎年轮-${topic}.svg`}>
               下载分享卡（SVG）
