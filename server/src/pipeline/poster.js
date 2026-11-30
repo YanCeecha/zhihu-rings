@@ -124,7 +124,6 @@ export function renderPoster({ result, year }) {
     .join("");
 
   const headlineLines = wrap(target.headline, 13, 2);
-  const summaryLines = wrap(result.summary, 26, 2);
 
   // 决策卡进海报：只放一句「所以怎么读这份年轮」的行动提示 + 生成来源标注。
   // 海报是转发物料，三段判断太密——完整判断让读者点开深链看。
