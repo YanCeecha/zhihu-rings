@@ -27,6 +27,17 @@ shot-*.png
 
 sse.txt
 
+# 开发过程归档（迭代截图 / 调试产物 / 素材包，仅保留在本地作为创作佐证，不入评审仓库）
+_archive/
+
+# 本地工具目录
+.playwright-cli/
+.workbuddy/
+
+# 本地工具目录
+.playwright-cli/
+.workbuddy/
+
 
 cookies.txt
 build/
