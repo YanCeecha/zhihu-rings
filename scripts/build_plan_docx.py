@@ -283,7 +283,7 @@ def build_cover(document):
         ["参赛赛道", "AI × 知识与探索（社区 × 知识发现）"],
         ["作品形态", "Web 应用（React + Node，单容器部署，公网可访问）"],
         ["核心技术", "知乎搜索 / 全网搜索 / 知乎直答 / 知乎热榜 / 知乎 OAuth（接入中）"],
-        ["文档版本", "v2.0 · 2026-11-17"],
+        ["文档版本", "v2.1 · 2026-12-01"],
     ]
     for key, value in rows:
         paragraph = document.add_paragraph()
