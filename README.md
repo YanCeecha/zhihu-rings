@@ -206,6 +206,9 @@ scripts
   probe.mjs / probe-years.mjs   接口探针（验证年份覆盖与来源占比）
 ```
 
+> 鸿蒙端壳应用（ArkWeb 壳 + 启动深链）在 **`harmony-app` 分支**独立维护、不并入 main，
+> 构建与签名说明见该分支的 `harmony/README.md`。
+
 ## 7. 数据与隐私
 
 - Access Secret 只存在于服务端环境变量，不进入源码、前端响应、日志或仓库
