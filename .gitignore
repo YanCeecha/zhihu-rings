@@ -34,10 +34,12 @@ _archive/
 .playwright-cli/
 .workbuddy/
 
-# 本地工具目录
-.playwright-cli/
-.workbuddy/
-
+# 鸿蒙壳应用构建产物
+harmony/entry/build/
+harmony/build/
+harmony/oh_modules/
+harmony/.hvigor/
+harmony/local.properties
 
 cookies.txt
 build/

@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "知乎年轮 entry 模块",
+  "main": "",
+  "author": "",
+  "license": "See LICENSE at project root",
+  "dependencies": {}
+}

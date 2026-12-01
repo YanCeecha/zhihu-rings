@@ -1,0 +1,12 @@
+{
+  "name": "zhihu-rings-harmony",
+  "version": "1.0.0",
+  "description": "知乎年轮 HarmonyOS 壳应用（ArkWeb 加载线上应用）",
+  "main": "",
+  "author": "",
+  "license": "See LICENSE at project root",
+  "dependencies": {},
+  "devDependencies": {
+    "@ohos/hypium": "1.0.19"
+  }
+}

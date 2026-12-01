@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "知乎年轮 · 十年的共识，一把可量化的尺子" },
+    { "name": "ability_desc", "value": "知乎年轮主界面（Web 形态壳应用）" },
+    { "name": "permission_internet", "value": "访问知乎年轮线上服务需要网络权限" }
+  ]
+}

@@ -1,0 +1,2 @@
+# Define project specific obfuscation rules.
+# Obfuscation is disabled by default; see build-profile.json5.
