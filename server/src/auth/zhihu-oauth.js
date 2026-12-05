@@ -126,29 +126,75 @@ export async function fetchProfile(accessToken) {
   return profile;
 }
 
+/** 会话签名密钥：优先用 OAuth app key（只存服务端），没配置时退回本地开发值 */
+function sessionSecret() {
+  return process.env.SESSION_SECRET || config.oauth.appKey || "rings-dev-session-secret";
+}
+
+function b64url(input) {
+  return Buffer.from(input).toString("base64url");
+}
+
+/**
+ * 无状态会话：身份信息签名后放进 HttpOnly Cookie。
+ * 为什么不用进程内 Map 当唯一真源：CloudBase 云函数可能起多个实例，
+ * 回调落在 A 实例、下一次 /api/auth/status 落在 B 实例时，Map 里查不到 → 用户「登录了但显示未登录」。
+ * 现在任何实例都能靠签名自证 Cookie，Map 只用来统计活跃会话数。
+ * 代价：退出登录靠清 Cookie，token 无法服务端吊销（Demo 场景可接受；token 不放进 Cookie）。
+ */
+function signSession(payload) {
+  const body = b64url(JSON.stringify(payload));
+  const mac = crypto.createHmac("sha256", sessionSecret()).update(body).digest("base64url");
+  return `${body}.${mac}`;
+}
+
+function verifySession(sid) {
+  if (!sid || !sid.includes(".")) return null;
+  const [body, mac] = sid.split(".");
+  if (!body || !mac) return null;
+  const expected = crypto.createHmac("sha256", sessionSecret()).update(body).digest("base64url");
+  const a = Buffer.from(mac);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    if (!payload?.e || payload.e < Date.now()) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
 export function createSession({ token, profile }) {
-  const sid = crypto.randomBytes(24).toString("hex");
-  sessions.set(sid, {
-    token,
-    user: {
+  const payload = {
+    u: {
       uid: String(profile.uid ?? ""),
       name: profile.fullname ?? "知乎用户",
       headline: profile.headline ?? "",
       avatar: profile.avatar_path ?? ""
     },
-    expiresAt: Date.now() + SESSION_TTL_MS
-  });
+    e: Date.now() + SESSION_TTL_MS
+  };
+  const sid = signSession(payload);
+  // 只是本地统计与「同实例快速命中」，不作为唯一真源
+  sessions.set(sid, { token, user: payload.u, expiresAt: payload.e });
   return sid;
 }
 
 export function getSession(sid) {
   if (!sid) return null;
-  const session = sessions.get(sid);
-  if (!session) return null;
-  if (session.expiresAt < Date.now()) {
-    sessions.delete(sid);
-    return null;
+  const cached = sessions.get(sid);
+  if (cached) {
+    if (cached.expiresAt < Date.now()) {
+      sessions.delete(sid);
+      return null;
+    }
+    return cached;
   }
+  const payload = verifySession(sid);
+  if (!payload) return null;
+  const session = { token: "", user: payload.u, expiresAt: payload.e };
+  sessions.set(sid, session);
   return session;
 }
 

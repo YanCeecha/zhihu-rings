@@ -86,6 +86,14 @@ const localEnv = readEnvFile();
 const envId = process.env.CLOUDBASE_ENV_ID || "zhihu-historygo-d7f63mdw43facb96";
 const secret = localEnv.get("ZHIHU_ACCESS_SECRET") ?? process.env.ZHIHU_ACCESS_SECRET ?? "";
 
+// OAuth 三个变量只在真的填了才下发：空值会让服务端以为「已配置」，反而制造 401
+const OAUTH_KEYS = ["ZHIHU_OAUTH_APP_ID", "ZHIHU_OAUTH_APP_KEY", "ZHIHU_OAUTH_REDIRECT_URI"];
+const oauthEnv = {};
+for (const key of OAUTH_KEYS) {
+  const value = (localEnv.get(key) ?? process.env[key] ?? "").trim();
+  if (value) oauthEnv[key] = value;
+}
+
 fs.writeFileSync(
   path.join(target, "cloudbaserc.json"),
   JSON.stringify(
@@ -105,7 +113,8 @@ fs.writeFileSync(
             NO_SSE: "1",
             ZHIHU_ACCESS_SECRET: secret,
             ZHIDA_MODEL: "zhida-fast-1p5",
-            ZHIDA_DUEL_MODEL: "zhida-thinking-1p5"
+            ZHIDA_DUEL_MODEL: "zhida-thinking-1p5",
+            ...oauthEnv
           }
         }
       ]
@@ -114,6 +123,12 @@ fs.writeFileSync(
     2
   )
 );
+
+if (Object.keys(oauthEnv).length) {
+  console.log(`[function] 已带上 OAuth 变量：${Object.keys(oauthEnv).join(", ")}`);
+} else {
+  console.log("[function] 未配置 OAuth 变量（登录入口在线上会保持隐藏）");
+}
 
 const files = fs.readdirSync(target, { recursive: true }).filter((entry) => fs.statSync(path.join(target, entry)).isFile());
 console.log(`[function] 已生成 build/function（事件函数），共 ${files.length} 个文件，envId=${envId}`);

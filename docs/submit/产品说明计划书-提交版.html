@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>知乎年轮 · 产品说明计划书</title>
+  <style>
+    html {
+      line-height: 1.5;
+      font-family: Georgia, serif;
+      font-size: 20px;
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      word-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 1em;
+      }
+    }
+    @media print {
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, 'Lucida Console', Consolas, monospace;
+      font-size: 85%;
+      margin: 0;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    span.underline{text-decoration: underline;}
+    div.column{display: inline-block; vertical-align: top; width: 50%;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    ul.task-list{list-style: none;}
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <!--[if lt IE 9]>
+    <script src="//cdnjs.cloudflare.com/ajax/libs/html5shiv/3.7.3/html5shiv-printshiv.min.js"></script>
+  <![endif]-->
+  <style>
+    :root { color-scheme: light; }
+    body { font-family: "PingFang SC","Microsoft YaHei",system-ui,sans-serif; max-width: 900px; margin: 40px auto 80px; padding: 0 24px; color:#1b1b1f; line-height:1.75; font-size:16px; }
+    h2 { font-size: 22px; margin: 42px 0 14px; padding-left: 10px; border-left: 4px solid #b0741f; line-height:1.4; }
+    h3 { font-size: 17px; margin: 26px 0 10px; color:#5a4a33; }
+    p, li { font-size: 15.5px; }
+    strong { color:#111; }
+    blockquote { margin: 16px 0; padding: 10px 16px; border-left: 3px solid #d9a24c; background:#fdf8ef; color:#4a3b2a; }
+    blockquote p { margin: 6px 0; }
+    table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 14.5px; }
+    th, td { border: 1px solid #ddd6c8; padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #f7f1e4; font-weight:600; }
+    pre { background:#12141a; color:#e8e2d4; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:13px; line-height:1.6; }
+    code { font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; }
+    hr { border:none; border-top:1px solid #e6e0d2; margin:32px 0; }
+    a { color:#8a5a12; }
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">知乎年轮 · 产品说明计划书</h1>
+</header>
+<h2 id="知乎年轮-产品说明计划书">知乎年轮 · 产品说明计划书</h2>
+<p><strong>一句话：输入一个话题，我们给知乎的共识装上一把可量化的尺子，再给出一张能用的决策卡。</strong></p>
+<p>十年真实回答按年份切开，用知乎直答提炼每一年的主流答案与观点阵营，用信息熵算出每年的<strong>共识强度</strong>并自动标出<strong>转折年份</strong>；最后一层叫<strong>决策卡</strong>——它回答的不是「变了什么」，而是「<strong>哪些论据已经不能用了、哪些穿越十年依然成立、今年该看哪一段</strong>」。</p>
+<p><strong>可运行体验</strong>：https://zhihu-historygo-d7f63mdw43facb96-1318035811.ap-shanghai.app.tcloudbase.com/ （CloudBase 默认测试域名首次访问会弹「页面访问提示」，点「确定访问」即可。首页三个策展话题在缓存命中时 0.5 秒返回；新话题首次生成 20—60 秒——这是「考古」，值得慢一点。）</p>
+<p><strong>30 秒看懂</strong>：打开 → 点「考研值得吗」→ 看十年年轮 → 打开底部决策卡 → 点「跳到转折年」→ 点「让 2014 与 2026 对质」。</p>
+<hr />
+<h2 id="一创作思路你在用-2016-年的论据做-2026-年的决定">一、创作思路：你在用 2016 年的论据，做 2026 年的决定</h2>
+<p>「考研还值不值」「要不要去大湾区」「35 岁会怎样」——这些问题你会上知乎搜，搜到的高赞回答确实写得好。但有一件事没人告诉你：<strong>这条回答写于哪一年，它的论据基于哪一年的现实。</strong></p>
+<p>知乎沉淀了中文互联网最完整的观点演化档案：一个问题下面，2016 年的高赞、2020 年的反转、2024 年的补充，全都还在。但对用户来说，这份档案是<strong>不可读</strong>的：</p>
+<ol type="1">
+<li><strong>答案没有时间维度。</strong> 排序按赞同而不是年份，用户看到的永远是「现在被认可的那一批」，而每条回答都以「现在时」的口吻写着，读者无从分辨它的时代前提。</li>
+<li><strong>共识会过期，但没人标注。</strong> 同一个问题的答案在十年里被现实反复改写，可「这个结论什么时候开始站不住」从来没有被标记出来。</li>
+<li><strong>「变了」不等于「我能用」。</strong> 把回答按时间排开只能看出热闹，真正的决策需求是：分歧从哪一年开始、是真的变了还是只是答题的人换了、现在的共识有多牢固、<strong>我手上这条建议到底还成不成立</strong>。</li>
+<li><strong>长尾内容正在死掉。</strong> 早期高赞回答随问题沉底，除非被算法再次召回，否则不再被人读到。</li>
+</ol>
+<p>这不是「总结一个答案」能解决的问题，也不是「按时间排开」能解决的问题，而是<strong>给共识建立可比较的度量、再把度量翻译成判断</strong>的问题。</p>
+<h3 id="痛点不是我们假设的是知乎用户自己说的">痛点不是我们假设的，是知乎用户自己说的</h3>
+<p>调研阶段用开放接口做了一轮站内检索，这个需求有原生表达：</p>
+<ul>
+<li>答主<strong>老猫</strong>：「知乎好就好在，它几乎是中文互联网上<strong>唯一一个会主动把十年前的内容推给你的平台</strong>……从那些已经古早的回答中，一点一点可以编织出当时中国普通人的光景。」 → 历史语料是知乎独有资产，不是外部强加的概念。</li>
+<li>答主<strong>袁超</strong>在讨论「老问题重提还是让新人看老回答」时明确区分：「<strong>非时效性</strong>的通识问题合并老问题去看老回答；<strong>有时效性</strong>的问题保留新问题，老答主和新人重新 PK 最优答案。」 → 社区内部已经在讨论「答案的时效性」这一机制问题，痛点有共识基础。</li>
+<li>2015 年的老问题「什么东西早就应该发明出来而现在却没有」，在 2026 年被一群「赛博考古学家」重新顶上热榜。 → 用户已经自发在消费「旧内容 × 今天视角」，我们做的是把这种自发行为产品化。</li>
+</ul>
+<p>反方声音同样存在：有用户认为知乎回答因「时间淹没」而价值递减，不如直接问 AI。这恰恰是本项目的立论——<strong>正因为旧内容会被时间淹没，才需要把它按时代重新组织出来，并标明哪一段还成立。</strong></p>
+<hr />
+<h2 id="二产品怎么做六步走完一次考古">二、产品怎么做：六步走完一次「考古」</h2>
+<ol type="1">
+<li><strong>输入一个话题</strong>（或直接点首页热榜弹幕、策展话题）</li>
+<li><strong>按年份检索</strong>：对最近 10 年逐年做带 <code>publish_time</code> 时间窗的全网检索，同时用知乎搜索取当下站内高热内容</li>
+<li><strong>直答提炼</strong>：每年归入 2—4 个观点阵营，给出「那一年的主流答案」、各阵营代表主张与真实回答证据</li>
+<li><strong>年轮可视化</strong>：同心圆，内圈最旧、外圈最新；同一圈的弧段是并存的阵营，弧长是份额；左侧标尺读年份；右侧面板是当年的主张、阵营与可点开的原文</li>
+<li><strong>跨时空对质</strong>：任选两个年份，让「那一年的知乎」基于当年的真实材料重新回答同一个问题，并指出分歧的核心</li>
+<li><strong>决策卡</strong>：底部常驻一条结论条，展开就是三段判断——<strong>已经不成立的 / 依然成立的 / 今天真正的分歧</strong>，外加一句「这份年轮该怎么读」</li>
+</ol>
+<p>生成需要 20—60 秒（视上游直答延迟）。这段时间不做假进度条：年轮一圈圈长出来，刘看山在旁边陪着你（赛事官方 IP 素材，仅比赛期间使用）。等待本身也是产品体验的一部分——这是「考古」而不是「搜索」，值得慢一点。</p>
+<p>【插入图 1】年轮主视图：十圈阵营分布 + 左侧年份标尺 + 右侧证据面板</p>
+<h3 id="年轮为什么这么画">年轮为什么这么画</h3>
+<p>径向 = 时间，角度 = 阵营份额，弧长 = 当年该阵营的比重，颜色 = 立场（支持 / 反对 / 有条件 / 中立），左侧标尺 = 年份。一个图形同时表达了「多阵营」和「随时间变化」两件事——比一条时间轴多了一维，这正是「共识在哪一年瓦解」能被一眼看出的原因。</p>
+<hr />
+<h2 id="三决策卡从看见变迁到知道哪条不能用">三、决策卡：从「看见变迁」到「知道哪条不能用」</h2>
+<p>年轮把十年的迁移讲清楚之后，用户仍然要自己完成最后一步推理。决策卡就是替他用<strong>同一份数据</strong>算出这一步：</p>
+<table>
+<thead>
+<tr class="header">
+<th>区块</th>
+<th>它回答什么</th>
+<th>怎么算出来的</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>已经不成立的</strong></td>
+<td>哪条论据属于过去、现在不能再直接拿来用</td>
+<td>首年主流答案 + 首年份额 ≥35%、末年 ≤20% 的阵营（曾经的主流被边缘化）</td>
+</tr>
+<tr class="even">
+<td><strong>依然成立的</strong></td>
+<td>哪条主张穿过多轮讨论还在场</td>
+<td>首尾两年份额都 ≥20% 的阵营，标注首尾份额变化</td>
+</tr>
+<tr class="odd">
+<td><strong>今天真正的分歧</strong></td>
+<td>现在还没被解决的到底是什么</td>
+<td>最新一年两条 ≥20% 的阵营并存 → 点明分歧；否则按共识度说明「已收敛 / 仍在并行」</td>
+</tr>
+<tr class="even">
+<td><strong>所以</strong></td>
+<td>这份年轮该怎么读</td>
+<td>指向最近的转折年与其原因；共识度低时提醒「当立场读，别当结论读」</td>
+</tr>
+</tbody>
+</table>
+<p>【插入图 2】决策卡：已经不成立的 / 依然成立的 / 今天真正的分歧 + 一句读法</p>
+<p>三个刻意的取舍：</p>
+<ul>
+<li><strong>不给人生建议。</strong> 决策卡只交付判断依据与「该看哪一年」，从不写「你应该」。这既是产品伦理，也是差异化：同类作品停在「看观点怎么漂移」，我们要回答「这条经验还能不能用」，但把决定权留在用户手上。</li>
+<li><strong>来源必须可见。</strong> 页面写明「知乎直答生成」还是「规则生成」，并给出覆盖年份与圈数；用户能顺着每一句回到具体某一年、某个阵营。</li>
+<li><strong>可以跳转、可以转发。</strong> 卡片里「跳到转折年」直接切换年轮选中圈，判断与证据之间不超过一次点击；分享海报底部固定带一句决策卡的「所以」行动提示与生成来源标注——转发出去的卡片自带结论，三段完整判断留在 <code>?verdict=open</code> 深链里，点开即同款年轮。</li>
+</ul>
+<p>【插入图 3】跨时空对质：2014 与 2026 各自基于当年材料回答同一个问题</p>
+<h3 id="跨时空对质实测节选真实接口输出">跨时空对质（实测节选，真实接口输出）</h3>
+<blockquote>
+<p><strong>2014</strong>：说实话，我觉得现在讨论 AI 写程序还有点早……程序员的终极理想确实是让机器写程序，但那是理想，不是明天。眼下该学 OOP 学 OOP，该啃 OS 啃 OS，饭碗稳得很。 <strong>2026</strong>：别争「取代」这词了。狭义上 AI 取代不了程序员，但岗位确实在缩……会用的一个人干几个人的活，不会用的先出局。 <strong>一句话</strong>：AI 从「会不会写代码」，变成「谁来为代码负责」。</p>
+</blockquote>
+<p>【插入图 4】分享卡：底部带决策卡结论与来源标注，可直接转发</p>
+<hr />
+<h2 id="四与知乎社区生态的契合度与场景价值">四、与知乎社区生态的契合度与场景价值</h2>
+<p><strong>这个产品只有知乎做得出来。</strong> 年轮的质量完全取决于「有没有十年、多观点的真实问答沉积」——这正是知乎最独特、也最难被复制的资产。换任何一家平台，第一年就没有材料。</p>
+<h3 id="对平台的三重价值">对平台的三重价值</h3>
+<ol type="1">
+<li><strong>长尾内容再发现</strong>：把沉睡的早期高赞回答重新带回阅读路径，直接提升内容利用率与阅读时长。</li>
+<li><strong>共识尺度的公共产品</strong>：给争议话题提供「分歧在哪里、从什么时候开始分歧」的公共坐标系，契合知乎「讨论土壤」的定位。</li>
+<li><strong>可复用的站内模块</strong>：年轮本质是一个「话题时间轴」组件，可直接嵌入话题页、热榜专题、搜索结果的「十年视角」卡片；决策卡则是这个话题页模块最自然的<strong>首屏结论位</strong>。</li>
+</ol>
+<h3 id="四类真实用户与场景">四类真实用户与场景</h3>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>用户</th>
+<th>真实场景</th>
+<th>年轮提供</th>
+<th>决策卡额外给的</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>求职 / 升学的年轻人</td>
+<td>「考研还值得吗」「要不要去大湾区」，搜到的都是三年前的经验帖</td>
+<td>看见共识在 2021 年转向、2024 年再度反转</td>
+<td>直接列出「哪些劝进 / 劝退的理由已经过期」，省掉自己对齐时间的工作</td>
+</tr>
+<tr class="even">
+<td>内容创作者 / 答主</td>
+<td>想回答一个老问题，但不确定还能说什么</td>
+<td>找到「共识已经迁移但没人指出」的裂缝</td>
+<td>把裂缝写成一句可引用的话，就是新回答的选题</td>
+</tr>
+<tr class="odd">
+<td>研究者 / 行业观察者</td>
+<td>需要一条议题十年间的舆论轨迹与证据链</td>
+<td>10 年 × 数百条带时间、作者、赞数、权威等级的原始条目，全部可溯源</td>
+<td>一句话给出「主流共识的存续与失效」摘要，可直接进报告</td>
+</tr>
+<tr class="even">
+<td>知乎运营</td>
+<td>热点专题要「有纵深」，但人工梳理成本极高</td>
+<td>一个话题 20—60 秒生成一条带引用的观点时间线</td>
+<td>决策卡可直接做成话题页顶部的「十年结论」卡片</td>
+</tr>
+</tbody>
+</table>
+<h3 id="开放能力的深度使用不是套壳">开放能力的深度使用（不是套壳）</h3>
+<table>
+<thead>
+<tr class="header">
+<th>能力</th>
+<th>用途</th>
+<th>日额度</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>知乎搜索 <code>zhihu_search</code></td>
+<td>取站内带时间的回答 / 文章，构成时间切片</td>
+<td>5000</td>
+</tr>
+<tr class="even">
+<td>全网搜索 <code>global_search</code></td>
+<td>补充站外视角，并用 <code>publish_time</code> 过滤器补齐缺失年份</td>
+<td>5000</td>
+</tr>
+<tr class="odd">
+<td>知乎直答 <code>chat/completions</code></td>
+<td>每年主张提炼、阵营划分、决策卡整理、跨时空对质</td>
+<td>100</td>
+</tr>
+<tr class="even">
+<td>知乎热榜 <code>hot_list</code></td>
+<td>首页推荐话题，把「今天大家在争什么」一键变成「这件事十年怎么变的」</td>
+<td>100</td>
+</tr>
+<tr class="odd">
+<td>知乎 OAuth</td>
+<td>授权 / 回调 / HttpOnly 会话已实现，凭证下发即启用；登录身份可用于后续的个性化年轮</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>接口契约与官方文档逐条核对过：鉴权头（<code>Bearer</code> + 秒级时间戳）、<code>zhihu_search</code> 上限 10、<code>global_search</code> 上限 20 与 <code>publish_time</code> 过滤语法、<code>hot_list</code>、<code>chat/completions</code> 的三个模型档位与字段、<code>/api/v1/quota</code> 额度字段，实现与文档一致。</p>
+<hr />
+<h2 id="五技术实现">五、技术实现</h2>
+<h3 id="架构">架构</h3>
+<pre><code>浏览器（React 18 + Vite，纯 SVG 年轮 + 决策卡）
+   │  SSE 进度流 / JSON
+   ▼
+Node 20 + Express（单进程，无数据库）
+   ├─ 采集层：并发受控（3 路）× 全局节流（180ms），逐年时间窗检索
+   ├─ 缓存层：内存 + 文件两级 TTL（默认 8h），命中即毫秒返回
+   ├─ 提炼层：知乎直答（zhida-fast-1p5）结构化输出 + 证据 ID 白名单校验
+   ├─ 决策层：规则算出「过期 / 仍成立 / 分歧 / 读法」，直答负责整理成人话（失败自动回退）
+   ├─ 降级层：规则综合（关键词阵营 + 熵共识度）+ 演示样本
+   └─ 额度层：按 IP 限流、按话题缓存、直答串行与 429 退避</code></pre>
+<h3 id="一次生成的完整链路">一次生成的完整链路</h3>
+<ol type="1">
+<li>生成 10 个年份的时间窗（<code>publish_time&gt;=年初 AND publish_time&lt;次年</code>）</li>
+<li>并发 3 路执行：站内搜索 ×2（话题 / 话题+怎么看）+ 逐年全网搜索 ×13</li>
+<li>统一归一化：标题清洗、摘要截断、来源判定（按落地域名区分站内 / 全网）、时间取 <code>CreateTime</code></li>
+<li>按 URL 去重 → 按年份分桶 → 每桶先按相关性、再按热度取头部</li>
+<li>直答分批（每批 5 年）产出结构化 JSON：每年 headline / dominant / 2—4 个阵营 / 转折点</li>
+<li>服务端做三件事：证据 ID 白名单校验、阵营份额归一化、熵共识度计算与逐年「变化说明」补齐</li>
+<li>SSE 逐步推送进度（检索 → 分桶 → 提炼 → 决策卡 → 完成）</li>
+<li><strong>决策层</strong>：先用规则从年轮算出四段判断，再让直答按「整理材料」的口吻重写一次；两次尝试都失败就用规则版，页面标注来源</li>
+</ol>
+<h3 id="四个关键工程结论都是踩坑换来的">四个关键工程结论（都是踩坑换来的）</h3>
+<ul>
+<li><strong>不逐年检索就没有历史。</strong> 直接搜「话题」，返回的 20 条几乎全是最近一年（实测 20/20 是 2026 年），画不出年轮；必须加 <code>publish_time</code> 时间窗逐年切。</li>
+<li><strong>共识度必须算，不能让模型给。</strong> 早期版本让直答直接打分，实测各年都挤在 50 附近、跨年不可比；改为按阵营分布的信息熵映射成 0—100，同一口径跨年可比，「哪一年共识瓦解」才成为一个能被回答的问题。</li>
+<li><strong>决策卡不能用「给建议」的口吻问模型。</strong> 提示词写成「你是决策参谋，给一个正在纠结的人一份建议」时，直答稳定返回跑题兜底话术（实测原文是一句道歉）；改成「把材料整理成观点存续摘要」的叙述任务后，同一批材料 2.9—3.2 秒返回合法 JSON。<strong>这也正好是产品定位：交付判断依据，不替用户做决定。</strong></li>
+<li><strong>长 JSON 不能用 thinking 档。</strong> <code>reasoning_content</code> 会挤占输出预算，10 年的结构化结果在第 600 字被截断；结构化长输出用 <code>zhida-fast-1p5</code>（7 秒稳定输出约 2900 字），短输出重表达（对质）用 <code>zhida-thinking-1p5</code>。</li>
+</ul>
+<h3 id="实测数据真实接口2026-11-17-复核">实测数据（真实接口，2026-11-17 复核）</h3>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>话题</th>
+<th>覆盖年份</th>
+<th>原始内容（站内 / 全网）</th>
+<th>首次生成</th>
+<th>决策卡结论</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>考研值得吗</td>
+<td>2017—2026 · 10 圈</td>
+<td>208 条（169 / 39）</td>
+<td>25—39s</td>
+<td>过期「真努力过就不算白考」；仍成立「先算清时间成本与回报再定」</td>
+</tr>
+<tr class="even">
+<td>AI 会取代程序员吗</td>
+<td>2017—2026 · 9—10 圈</td>
+<td>188—208 条（126 / 82）</td>
+<td>25—54s</td>
+<td>过期「AI 将先取代底层程序员」；仍成立「AI 编程难完全取代程序员」</td>
+</tr>
+<tr class="odd">
+<td>在大湾区买房</td>
+<td>2017—2026 · 10 圈</td>
+<td>71 条（15 / 56）</td>
+<td>25—59s</td>
+<td>仍成立「港澳居民湾区购房政策窗口开放」；站内样本偏薄，页面如实标注</td>
+</tr>
+</tbody>
+</table>
+<p>一次新话题 ≈ 15 次搜索 + 3 次直答（2 次分批提炼 + 1 次决策卡），即每天可新生成约 25—30 个话题；缓存命中零消耗、毫秒返回，<strong>评审现场点策展话题不会卡在等待上</strong>。</p>
+<h3 id="工程完备度">工程完备度</h3>
+<ul>
+<li><strong>双路径兜底</strong>：决策卡有「规则版（0 毫秒、0 额度、永不失败）」与「直答版（约 3 秒、15 秒硬预算 + 1 次重试、失败回落）」两条实现，共享同一数据结构，前端只如实标注来源。</li>
+<li><strong>测试</strong>：12 项单元测试（JSON 容错、熵共识度、关键词阵营、分桶、规则综合、决策卡）+ 13 项端到端冒烟（真实打接口校验数据结构，不依赖测试框架）。</li>
+<li><strong>降级绝不伪装</strong>：接口失败、额度耗尽、直答超时都有顶部警示条与人话提示，并明确标注「演示样本 / 规则生成」，绝不空屏、绝不把降级结果说成真实分析。</li>
+<li><strong>额度保护</strong>：按话题缓存（TTL 8h）、按 IP 限流（生成 40 次/小时、对质 60 次/小时）、直答串行与 429 指数退避。</li>
+<li><strong>部署形态</strong>：CloudBase 云函数（事件函数）+ HTTP 网关，同一函数既跑 API 也托管前端静态产物；网关会缓冲响应，因此线上关闭 SSE、前端自动切一次性请求。另有 Dockerfile 容器形态。</li>
+</ul>
+<hr />
+<h2 id="六创新点">六、创新点</h2>
+<ol type="1">
+<li><strong>把「观点」当作有时间维度的数据对象</strong>，而不是待总结的文本。行业里做问答总结的产品很多，做「共识迁移」的没有。</li>
+<li><strong>年轮作为信息编码</strong>：径向=时间、角度=阵营份额、颜色=立场、标尺=年份，一图同时表达「多阵营」与「随时间变化」。</li>
+<li><strong>证据约束的生成</strong>：直答只负责「命名与归纳」，不负责「事实」；所有事实回落到可点击原文，并用 ID 白名单堵住幻觉。</li>
+<li><strong>可解释的共识度</strong>：信息熵映射而非模型打分，保证跨年份、跨话题可比——这是「哪一年共识瓦解」能被回答的前提。</li>
+<li><strong>跨时空对质</strong>：把历史观点变成可对话的对象，让时间差本身成为产品体验。</li>
+<li><strong>决策卡</strong>：把「共识迁移」翻译成「哪条论据过期了」。竞品停在定性时间轴，我们把结论做成可核对、可跳转、可复述的一段判断——这是从「认知消费」走到「决策辅助」的那一步。</li>
+</ol>
+<hr />
+<h2 id="七边界与合规">七、边界与合规</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>风险</th>
+<th>应对</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>模型幻觉 / 编造引用</td>
+<td>证据 ID 白名单校验 + 前端只渲染真实条目；主张与证据分离展示</td>
+</tr>
+<tr class="even">
+<td>决策卡被误读成「AI 的人生建议」</td>
+<td>只给判断依据与读法，不写「你应该」；同时标注生成来源与覆盖年份</td>
+</tr>
+<tr class="odd">
+<td>直答返回跑题内容</td>
+<td>两种口吻实测后固定为「整理材料」；15 秒硬预算 + 1 次重试 + 规则版兜底</td>
+</tr>
+<tr class="even">
+<td>接口额度与限流</td>
+<td>两级缓存、按 IP 限流、直答串行与 429 退避、演示样本降级</td>
+</tr>
+<tr class="odd">
+<td>内容时效与样本偏差</td>
+<td>逐年标注样本量与站内 / 全网构成；老年份站内样本少时如实说明，不隐藏</td>
+</tr>
+<tr class="even">
+<td>数据与隐私</td>
+<td>只读公开内容（标题、摘要、作者、赞数、原文链接），不批量抓取、不高频刷接口、不发布内容；Access Secret 仅存服务端环境变量，不进前端、日志与仓库</td>
+</tr>
+<tr class="odd">
+<td>话题过宽 / 过窄</td>
+<td>输入限制 40 字；无样本年份自动不进入年轮；样本不足时提示换话题</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="八落地设想赛后怎么长">八、落地设想（赛后怎么长）</h2>
+<ul>
+<li><strong>三阶段站内化</strong>：话题页「十年视角」组件（决策卡做首屏结论位）→ 热榜专题自动生成 → 搜索结果的「共识迁移」卡片</li>
+<li><strong>创作者侧</strong>：把「共识裂缝」做成选题推荐（哪些问题的高赞答案已经过期）</li>
+<li><strong>个性化年轮</strong>（OAuth 已实现，待凭证接入）：基于我的关注、收藏、创作，生成「我自己的观点年轮」</li>
+<li><strong>可复用 API</strong>：<code>/api/rings?topic=</code> 返回年轮 + 决策卡，可作为内容运营的内部工具接口</li>
+<li><strong>向前看（探索中）</strong>：在最外圈加一条虚线「推演环」，明确标注为推演而非证据；先解决可信度问题再上线</li>
+</ul>
+<hr />
+<h2 id="九团队与交付">九、团队与交付</h2>
+<p><strong>队伍「今晚到底吃什么」</strong>（4 人，2026-12-01 完成报名与组队）</p>
+<ul>
+<li><strong>柚子茶（队长）</strong>：研发 / 产品——数据管线、直答编排、决策层、前后端实现</li>
+<li><strong>泡泡 / 知乎用户嗡 / 七七</strong>：视觉与演示物料（年轮可视化、分享卡、演示视频）、计划书与脚本校订、站内传播与实证贴投放、问答演练</li>
+</ul>
+<p><strong>交付物</strong></p>
+<ul>
+<li>可运行体验链接：https://zhihu-historygo-d7f63mdw43facb96-1318035811.ap-shanghai.app.tcloudbase.com/ （含 <code>?topic=</code> 与 <code>?verdict=open</code> 深链）</li>
+<li>产品说明计划书：本文档</li>
+<li>代码仓库：GitHub（README + 部署手册 + Dockerfile + 单测 / 冒烟脚本）</li>
+<li>演示视频：2—3 分钟，故事线为「一个人的决定 → 年轮 → 决策卡 → 对质」</li>
+</ul>
+<hr />
+<p>知乎黑客松 S3 · 湾区共创季　代码连接城市，创意点亮湾区</p>
+</body>
+</html>

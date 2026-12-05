@@ -56,3 +56,6 @@ err.html
 build/
 
 kanshan_material.zip
+
+# 赛事要求的本地 Skill 安装目录（zhihu-hackathon + 官方 zhihu skill，评审仓库不需要）
+.codex/

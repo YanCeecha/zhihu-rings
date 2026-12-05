@@ -150,7 +150,18 @@ npm test                           # 12 项：JSON 容错解析、共识度、�
 | `ZHIDA_MODEL` | 结构化提炼模型档位，默认 `zhida-fast-1p5` |
 | `ZHIDA_DUEL_MODEL` | 跨时空对质模型档位，默认 `zhida-thinking-1p5` |
 | `PORT` / `CACHE_DIR` / `CACHE_TTL_MS` | 端口、缓存目录、缓存时长 |
-| `ZHIHU_OAUTH_APP_ID` / `ZHIHU_OAUTH_APP_KEY` / `ZHIHU_OAUTH_REDIRECT_URI` | 赛事分配的 OAuth 凭证（项目创建后可用），预留 |
+| `ZHIHU_OAUTH_APP_ID` / `ZHIHU_OAUTH_APP_KEY` / `ZHIHU_OAUTH_REDIRECT_URI` | 赛事分配的 OAuth 凭证（**项目发布后**从「编辑项目 → 查看分配的 APP_ID 和 KEY」获取） |
+| `SESSION_SECRET` | 可选；会话 Cookie 的 HMAC 密钥，不填则用 `ZHIHU_OAUTH_APP_KEY` |
+
+接通知乎 OAuth（写完 `.env` → 构建 → 打包 → 部署一次做完）：
+
+```bash
+node scripts/oauth-setup.mjs --app-id <APP_ID> --app-key <APP_KEY> --deploy
+node scripts/check-oauth.mjs          # 线上体检：configured / redirectUri / 授权跳转 / 失败回退 / 密钥泄漏
+```
+
+> 会话不是进程内 Map，而是 **HMAC 签名的 HttpOnly Cookie**：云函数多实例部署时，
+> 「回调落在 A 实例、状态查询落在 B 实例」不会再把登录态弄丢。详见 [`docs/deploy-cloudbase.md`](docs/deploy-cloudbase.md)。
 
 ## 5. 线上 Demo 与部署
 
