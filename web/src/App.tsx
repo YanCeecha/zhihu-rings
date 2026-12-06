@@ -84,16 +84,52 @@ export default function App() {
     }
   }, [theme]);
   const [auth, setAuth] = useState<AuthState | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const loginReturnRef = useRef<{ status: string | null; reason: string | null }>({ status: null, reason: null });
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("login") === "failed") setNotice("知乎登录没有完成，可以再试一次。");
-    if (params.get("login") === "ok") setNotice("已用知乎账号登录。");
-    fetch("/api/auth/status")
+    const loginStatus = params.get("login");
+    const loginReason = params.get("reason");
+    loginReturnRef.current = { status: loginStatus, reason: loginReason };
+
+    if (loginStatus) {
+      try {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("login");
+        cleanUrl.searchParams.delete("reason");
+        window.history.replaceState(null, "", cleanUrl.toString());
+      } catch {
+        /* 忽略 */
+      }
+    }
+
+    fetch("/api/auth/status", { credentials: "same-origin", cache: "no-store" })
       .then((response) => response.json())
-      .then(setAuth)
-      .catch(() => setAuth(null));
+      .then((nextAuth: AuthState) => {
+        setAuth(nextAuth);
+        if (loginStatus === "ok") {
+          setNotice(
+            nextAuth?.loggedIn
+              ? "已用知乎账号登录。"
+              : "登录状态未生效，请检查浏览器是否禁用了 Cookie 后再试一次。"
+          );
+        } else if (loginStatus === "failed") {
+          setNotice(
+            loginReason
+              ? `知乎登录未完成（${loginReason.slice(0, 60)}），可以再试一次。`
+              : "知乎登录没有完成，可以再试一次。"
+          );
+        }
+      })
+      .catch(() => {
+        setAuth(null);
+        if (loginStatus === "failed") {
+          setNotice("知乎登录没有完成，可以再试一次。");
+        }
+      })
+      .finally(() => setAuthReady(true));
   }, []);
 
   useEffect(() => {
@@ -244,9 +280,9 @@ export default function App() {
     }
   }, []);
 
-  // 深链：/?topic=xxx 直接生成并展示年轮；或 OAuth 登录回跳后自动续跑之前输入的话题 / 个人年轮
+  // 深链：/?topic=xxx 直接生成并展示年轮；或 OAuth 登录确认生效后自动续跑之前输入的话题 / 个人年轮
   useEffect(() => {
-    if (!healthReady || deepLinkRanRef.current) return;
+    if (!healthReady || !authReady || deepLinkRanRef.current) return;
     const params = new URLSearchParams(window.location.search);
     const preset = params.get("topic");
     if (preset && preset.trim()) {
@@ -255,7 +291,7 @@ export default function App() {
       void run(preset, { pushHistory: false });
       return;
     }
-    if (params.get("login") === "ok") {
+    if (loginReturnRef.current.status === "ok" && auth?.loggedIn) {
       try {
         const pendingMode = window.sessionStorage.getItem("rings:pendingMode");
         if (pendingMode === "me") {
@@ -275,7 +311,7 @@ export default function App() {
         /* 隐私模式忽略 */
       }
     }
-  }, [healthReady, run, runPersonal]);
+  }, [healthReady, authReady, auth?.loggedIn, run, runPersonal]);
 
   /** 用户主动发起提问：若已启用 OAuth 且未登录（也未选过游客继续），先弹出登录引导 */
   const requestRun = useCallback(

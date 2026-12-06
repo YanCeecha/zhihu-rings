@@ -23,8 +23,8 @@ export default function AuthButton({ auth, onChange }: Props) {
   const logout = async () => {
     setBusy(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
-      const response = await fetch("/api/auth/status");
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      const response = await fetch("/api/auth/status", { credentials: "same-origin", cache: "no-store" });
       onChange(await response.json());
     } finally {
       setBusy(false);

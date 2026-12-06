@@ -7,6 +7,8 @@ import {
   destroySession,
   encryptToken,
   getSession,
+  parseProfileResponse,
+  parseTokenResponse,
   parseUidLosslessly,
   startAuthorization,
   verifyState
@@ -34,22 +36,54 @@ test("parseUidLosslessly：超大 int64 uid 不丢失精度", () => {
   assert.equal(parsed.fullname, "测试用户");
 });
 
-test("createSession / getSession / destroySession：签名 Cookie 会话读写与防篡改", () => {
+test("createSession / getSession / destroySession：单条 AES-GCM 加密会话读写、跨实例还原与防篡改", () => {
   const sid = createSession({
     token: "tok-123",
+    tokenExpiresIn: 3600,
     profile: { uid: "969570047710216234", fullname: "知乎测试号", headline: "简介", avatar_path: "" }
   });
+  assert.ok(!sid.includes("tok-123"), "加密 Cookie 不得明文包含 OAuth token");
   const session = getSession(sid);
   assert.ok(session);
   assert.equal(session.user.uid, "969570047710216234");
   assert.equal(session.user.name, "知乎测试号");
+  assert.equal(session.token, "tok-123");
 
   assert.equal(getSession(`${sid}x`), null, "被篡改的 Cookie 应被拒绝");
 
+  // 清除进程内存后，模拟落到另一台 CloudBase 实例：单条加密 Cookie 仍能还原用户与 token
   destroySession(sid);
-  // 注：无状态签名 Cookie 在清掉进程缓存后仍可通过签名自证，真实登出靠清浏览器 Cookie
-  const afterClear = getSession(sid);
-  assert.equal(afterClear?.user?.name, "知乎测试号");
+  const crossInstance = getSession(sid);
+  assert.equal(crossInstance?.user?.name, "知乎测试号");
+  assert.equal(crossInstance?.token, "tok-123");
+});
+
+test("parseTokenResponse & parseProfileResponse：兼容平铺与 {code:20000,data:{...}} 嵌套格式", () => {
+  const flatTok = parseTokenResponse('{"access_token":"t1","expires_in":3600}', 200);
+  assert.equal(flatTok.access_token, "t1");
+
+  const wrappedTok = parseTokenResponse('{"code":20000,"data":{"access_token":"t2","expires_in":7200}}', 200);
+  assert.equal(wrappedTok.access_token, "t2");
+
+  assert.throws(
+    () => parseTokenResponse('{"code":20001,"data":"Access denied: not exists"}', 200),
+    /Access denied: not exists/
+  );
+
+  const flatProfile = parseProfileResponse('{"uid":969570047710216234,"fullname":"平铺用户"}');
+  assert.equal(flatProfile.uid, "969570047710216234");
+  assert.equal(flatProfile.fullname, "平铺用户");
+
+  const wrappedProfile = parseProfileResponse(
+    '{"code":20000,"data":{"uid":969570047710216235,"fullname":"嵌套用户"}}'
+  );
+  assert.equal(wrappedProfile.uid, "969570047710216235");
+  assert.equal(wrappedProfile.fullname, "嵌套用户");
+
+  assert.throws(
+    () => parseProfileResponse('{"code":404,"data":"User don\'t exist"}'),
+    /User don't exist/
+  );
 });
 
 test("encryptToken / decryptToken：AES-256-GCM 加密读写、防篡改与过期拒绝", () => {

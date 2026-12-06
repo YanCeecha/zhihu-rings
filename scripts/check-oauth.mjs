@@ -80,7 +80,18 @@ if (noCode.status === 503) {
   bad("缺 code 时未优雅回退", `status=${noCode.status} location=${noCode.location}`);
 }
 
-// 6. 前端是否暴露登录入口（配置好之后应该是可见的）
+// 6. 单 Cookie 透传检查：确认 CloudBase 网关不会吞掉主会话 Cookie rings_sid
+const logoutRes = await fetch(`${BASE}/api/auth/logout`, { method: "POST", redirect: "manual" });
+const setCookies = logoutRes.headers.getSetCookie
+  ? logoutRes.headers.getSetCookie()
+  : [logoutRes.headers.get("set-cookie") || ""];
+if (setCookies.some((c) => c.startsWith("rings_sid="))) {
+  ok("主会话 Set-Cookie 透传正常", "rings_sid 未被网关吞掉");
+} else {
+  bad("主会话 Set-Cookie 丢失", `实际=${JSON.stringify(setCookies)}`);
+}
+
+// 7. 前端是否暴露登录入口（配置好之后应该是可见的）
 const home = await get("/");
 const bundle = (home.text.match(/src="(\/assets\/index-[^"]+\.js)"/) || [])[1];
 if (bundle) {
