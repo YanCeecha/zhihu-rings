@@ -31,6 +31,17 @@ export class CancelledError extends Error {
   }
 }
 
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
 /**
  * 统一 JSON 请求：带超时 + 外部取消 + 容错解析。
  * 网关/云函数出错时常回一页 HTML，直接 res.json() 会抛 "Unexpected token '<'"，
@@ -68,7 +79,8 @@ async function requestJson<T>(
   }
 
   if (!response.ok) {
-    throw new Error(humanizeStatus(response.status, (body as { message?: string } | null)?.message));
+    const parsed = body as { message?: string; error?: string } | null;
+    throw new ApiError(humanizeStatus(response.status, parsed?.message), response.status, parsed?.error);
   }
   if (!body || typeof body !== "object") {
     throw new Error("服务返回的内容读不懂，刷新页面再试一次");
@@ -168,11 +180,24 @@ function generateViaJson(topic: string, signal?: AbortSignal): Promise<RingResul
   );
 }
 
-export function fetchDuel(topic: string, yearA: number, yearB: number): Promise<DuelResult> {
-  return requestJson<DuelResult>(
-    `/api/duel?topic=${encodeURIComponent(topic)}&a=${yearA}&b=${yearB}`,
-    { headers: JSON_HEADERS },
-    TIMEOUT_DUEL_MS,
-    TIMEOUT_DUEL_HINT
+export function generatePersonalRings(options: { signal?: AbortSignal } = {}): Promise<RingResult> {
+  return requestJson<RingResult>(
+    "/api/rings/me",
+    {},
+    TIMEOUT_GENERATE_MS,
+    TIMEOUT_GENERATE_HINT,
+    options.signal
   );
+}
+
+export function fetchDuel(
+  topic: string,
+  yearA: number,
+  yearB: number,
+  options: { personal?: boolean } = {}
+): Promise<DuelResult> {
+  const query = options.personal
+    ? `/api/duel?mode=me&a=${yearA}&b=${yearB}`
+    : `/api/duel?topic=${encodeURIComponent(topic)}&a=${yearA}&b=${yearB}`;
+  return requestJson<DuelResult>(query, { headers: JSON_HEADERS }, TIMEOUT_DUEL_MS, TIMEOUT_DUEL_HINT);
 }

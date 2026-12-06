@@ -249,6 +249,29 @@ export function createMockClient() {
 
     async quota() {
       return [];
+    },
+
+    async userContents() {
+      return {
+        items: itemsFor("AI 会取代程序员吗")
+          .filter((_, idx) => idx % 3 === 0)
+          .map((entry) => ({ ...entry, author: "我的创作", origin: "content" })),
+        paging: { IsEnd: true, Totals: 10 }
+      };
+    },
+
+    async userCollections() {
+      return itemsFor("考研值得吗")
+        .filter((_, idx) => idx % 2 === 0)
+        .map((entry) => ({ ...entry, author: "我的收藏 · 精选", origin: "collection" }));
+    },
+
+    async userFavlists() {
+      return [];
+    },
+
+    async userFavlistContents() {
+      return { items: [], paging: { IsEnd: true, Totals: 0 } };
     }
   };
 }

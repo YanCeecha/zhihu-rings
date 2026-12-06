@@ -4,6 +4,7 @@ export type AuthState = {
   configured: boolean;
   mock?: boolean;
   loggedIn: boolean;
+  canBuildPersonal?: boolean;
   user: { uid?: string; name: string; avatar?: string; headline?: string } | null;
   sessions?: number;
 };

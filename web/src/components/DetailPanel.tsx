@@ -127,10 +127,12 @@ export default function DetailPanel({ result, year, selectedStance, onSelectStan
         </div>
       </div>
 
-      <button type="button" className="duel-cta" onClick={onOpenDuel}>
-        跨时空对质
-        <span aria-hidden="true">→</span>
-      </button>
+      {result.years.length >= 2 && (
+        <button type="button" className="duel-cta" onClick={onOpenDuel}>
+          跨时空对质
+          <span aria-hidden="true">→</span>
+        </button>
+      )}
     </div>
   );
 }

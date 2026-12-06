@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 type Props = {
   open: boolean;
   topic: string;
+  personal?: boolean;
   year: number | null;
   onClose: () => void;
 };
 
-export default function ShareCard({ open, topic, year, onClose }: Props) {
+export default function ShareCard({ open, topic, personal = false, year, onClose }: Props) {
   const [copied, setCopied] = useState(false);
   const [ideaCopied, setIdeaCopied] = useState(false);
   const [pngBusy, setPngBusy] = useState(false);
@@ -30,8 +31,12 @@ export default function ShareCard({ open, topic, year, onClose }: Props) {
 
   if (!open) return null;
 
-  const posterUrl = `/api/poster?topic=${encodeURIComponent(topic)}${year ? `&year=${year}` : ""}`;
-  const shareUrl = `${window.location.origin}/?topic=${encodeURIComponent(topic)}`;
+  const posterUrl = personal
+    ? `/api/poster?mode=me${year ? `&year=${year}` : ""}`
+    : `/api/poster?topic=${encodeURIComponent(topic)}${year ? `&year=${year}` : ""}`;
+  const shareUrl = personal
+    ? window.location.origin
+    : `${window.location.origin}/?topic=${encodeURIComponent(topic)}`;
 
   const copy = async () => {
     try {

@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 
 import {
   createSession,
+  decryptToken,
   destroySession,
+  encryptToken,
   getSession,
   parseUidLosslessly,
   startAuthorization,
@@ -48,4 +50,16 @@ test("createSession / getSession / destroySession：签名 Cookie 会话读写�
   // 注：无状态签名 Cookie 在清掉进程缓存后仍可通过签名自证，真实登出靠清浏览器 Cookie
   const afterClear = getSession(sid);
   assert.equal(afterClear?.user?.name, "知乎测试号");
+});
+
+test("encryptToken / decryptToken：AES-256-GCM 加密读写、防篡改与过期拒绝", () => {
+  const cipher = encryptToken("oauth-secret-token-xyz", Date.now() + 60_000);
+  assert.ok(cipher && !cipher.includes("oauth-secret-token-xyz"), "密文不得包含明文 token");
+  assert.equal(decryptToken(cipher), "oauth-secret-token-xyz");
+
+  const tampered = `${cipher.slice(0, -2)}AA`;
+  assert.equal(decryptToken(tampered), null, "密文篡改后应拒绝解密");
+
+  const expired = encryptToken("expired-tok", Date.now() - 1000);
+  assert.equal(decryptToken(expired), null, "过期 token 应返回 null");
 });

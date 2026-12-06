@@ -23,6 +23,7 @@ const sessions = new Map();
 const usedStates = new Map();
 
 export const SESSION_COOKIE = "rings_sid";
+export const TOKEN_COOKIE = "rings_tok";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12;
 const STATE_TTL_MS = 1000 * 60 * 10;
 
@@ -176,6 +177,44 @@ function verifyToken(token) {
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
     if (!payload?.e || payload.e < Date.now()) return null;
     return payload;
+  } catch {
+    return null;
+  }
+}
+
+function tokenCipherKey() {
+  return crypto.createHash("sha256").update(`rings-oauth-tok:${sessionSecret()}`).digest();
+}
+
+/**
+ * 加密保存 OAuth access_token 到独立 HttpOnly Cookie（AES-256-GCM）。
+ * 浏览器 JS 不可读、服务端任意云函数实例可解密，绝不把明文 token 暴露给前端或日志。
+ */
+export function encryptToken(token, expiresAt = Date.now() + SESSION_TTL_MS) {
+  if (!token) return "";
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", tokenCipherKey(), iv);
+  const plain = JSON.stringify({ t: String(token), e: Number(expiresAt) });
+  const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
+}
+
+export function decryptToken(encoded) {
+  if (!encoded || typeof encoded !== "string") return null;
+  const parts = encoded.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const iv = Buffer.from(parts[0], "base64url");
+    const tag = Buffer.from(parts[1], "base64url");
+    const data = Buffer.from(parts[2], "base64url");
+    if (iv.length !== 12 || tag.length !== 16) return null;
+    const decipher = crypto.createDecipheriv("aes-256-gcm", tokenCipherKey(), iv);
+    decipher.setAuthTag(tag);
+    const plain = Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
+    const payload = JSON.parse(plain);
+    if (!payload?.t || !payload?.e || payload.e < Date.now()) return null;
+    return String(payload.t);
   } catch {
     return null;
   }

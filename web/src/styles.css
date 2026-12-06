@@ -3226,3 +3226,26 @@ select {
   border-color: rgba(74, 50, 24, 0.2);
   box-shadow: 0 30px 90px -36px rgba(74, 50, 24, 0.35);
 }
+
+/* 个人知乎年轮入口胶囊 */
+.chip-personal {
+  border-color: rgba(232, 176, 75, 0.48);
+  background: linear-gradient(135deg, rgba(232, 176, 75, 0.16), rgba(232, 176, 75, 0.05));
+  color: var(--amber-2);
+}
+
+.chip-personal:hover:not(:disabled) {
+  border-color: rgba(232, 176, 75, 0.8);
+  background: linear-gradient(135deg, rgba(232, 176, 75, 0.24), rgba(232, 176, 75, 0.1));
+}
+
+.chip-star {
+  color: var(--amber);
+  font-size: 12px;
+}
+
+:root[data-theme="amber"] .chip-personal {
+  border-color: rgba(176, 116, 31, 0.45);
+  background: linear-gradient(135deg, rgba(176, 116, 31, 0.14), rgba(176, 116, 31, 0.04));
+  color: #8c5612;
+}

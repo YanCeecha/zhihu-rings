@@ -5,13 +5,14 @@ import type { DuelResult, YearRing } from "../types";
 type Props = {
   open: boolean;
   topic: string;
+  personal?: boolean;
   years: YearRing[];
   initialA: number;
   initialB: number;
   onClose: () => void;
 };
 
-export default function DuelModal({ open, topic, years, initialA, initialB, onClose }: Props) {
+export default function DuelModal({ open, topic, personal = false, years, initialA, initialB, onClose }: Props) {
   const [yearA, setYearA] = useState(initialA);
   const [yearB, setYearB] = useState(initialB);
   const [data, setData] = useState<DuelResult | null>(null);
@@ -33,7 +34,7 @@ export default function DuelModal({ open, topic, years, initialA, initialB, onCl
     setLoading(true);
     setError(null);
     setData(null);
-    fetchDuel(topic, yearA, yearB)
+    fetchDuel(topic, yearA, yearB, { personal })
       .then((result) => {
         if (!cancelled) setData(result);
       })
@@ -46,7 +47,7 @@ export default function DuelModal({ open, topic, years, initialA, initialB, onCl
     return () => {
       cancelled = true;
     };
-  }, [open, topic, yearA, yearB, years]);
+  }, [open, topic, personal, yearA, yearB, years]);
 
   useEffect(() => {
     if (!open) return;

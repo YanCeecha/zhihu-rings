@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CancelledError, fetchHealth, fetchTopics, generateRings } from "./api";
+import { ApiError, CancelledError, fetchHealth, fetchTopics, generatePersonalRings, generateRings } from "./api";
 import Landing from "./components/Landing";
 import DanmakuLayer from "./components/DanmakuLayer";
 import RingChart from "./components/RingChart";
@@ -63,7 +63,7 @@ export default function App() {
   const [selectedStance, setSelectedStance] = useState<string | null>(null);
   const [duelOpen, setDuelOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [loginPromptTopic, setLoginPromptTopic] = useState<string | null>(null);
+  const [loginPrompt, setLoginPrompt] = useState<{ mode: "topic" | "personal"; topic: string } | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [theme, setTheme] = useState<"dark" | "amber">(() => {
     const preset = new URLSearchParams(window.location.search).get("theme");
@@ -112,13 +112,13 @@ export default function App() {
 
   // 弹窗打开时锁定背景滚动
   useEffect(() => {
-    if (!duelOpen && !shareOpen && !loginPromptTopic) return;
+    if (!duelOpen && !shareOpen && !loginPrompt) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [duelOpen, shareOpen, loginPromptTopic]);
+  }, [duelOpen, shareOpen, loginPrompt]);
 
   // 非流式（云函数）模式下提供阶段节奏提示 + 耗时秒数，避免等待 20-50s 时像卡死
   useEffect(() => {
@@ -211,7 +211,40 @@ export default function App() {
     }
   }, [health?.streaming]);
 
-  // 深链：/?topic=xxx 直接生成并展示年轮；或 OAuth 登录回跳后自动续跑之前输入的话题
+  const runPersonal = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setLoading(true);
+    setError(null);
+    setProgress(["正在读取你在知乎的公开创作与收藏记录…"]);
+    try {
+      const data = await generatePersonalRings({ signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (!data.years?.length) {
+        throw new Error("你的账号暂无带时间的公开创作或收藏，可以先输入任意话题体验十年年轮");
+      }
+      setResult(data);
+      setTopic(data.topic);
+      setSelectedYear(data.years[data.years.length - 1]?.year ?? null);
+      setSelectedStance(null);
+      setView("rings");
+    } catch (err) {
+      if (err instanceof CancelledError) return;
+      if (err instanceof ApiError && err.status === 401) {
+        setLoginPrompt({ mode: "personal", topic: "" });
+        return;
+      }
+      setError(err instanceof Error ? err.message : "个人年轮生成失败，请稍后再试");
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setLoading(false);
+      }
+    }
+  }, []);
+
+  // 深链：/?topic=xxx 直接生成并展示年轮；或 OAuth 登录回跳后自动续跑之前输入的话题 / 个人年轮
   useEffect(() => {
     if (!healthReady || deepLinkRanRef.current) return;
     const params = new URLSearchParams(window.location.search);
@@ -224,6 +257,13 @@ export default function App() {
     }
     if (params.get("login") === "ok") {
       try {
+        const pendingMode = window.sessionStorage.getItem("rings:pendingMode");
+        if (pendingMode === "me") {
+          window.sessionStorage.removeItem("rings:pendingMode");
+          deepLinkRanRef.current = true;
+          void runPersonal();
+          return;
+        }
         const pending = window.sessionStorage.getItem("rings:pendingTopic");
         if (pending && pending.trim()) {
           window.sessionStorage.removeItem("rings:pendingTopic");
@@ -235,7 +275,7 @@ export default function App() {
         /* 隐私模式忽略 */
       }
     }
-  }, [healthReady, run]);
+  }, [healthReady, run, runPersonal]);
 
   /** 用户主动发起提问：若已启用 OAuth 且未登录（也未选过游客继续），先弹出登录引导 */
   const requestRun = useCallback(
@@ -250,7 +290,7 @@ export default function App() {
         guestSkipped = false;
       }
       if (oauthEnabled && !auth?.loggedIn && !guestSkipped) {
-        setLoginPromptTopic(trimmed);
+        setLoginPrompt({ mode: "topic", topic: trimmed });
         return;
       }
       void run(trimmed);
@@ -258,27 +298,41 @@ export default function App() {
     [auth, run]
   );
 
+  const requestPersonal = useCallback(() => {
+    if (auth?.loggedIn && auth.canBuildPersonal !== false) {
+      void runPersonal();
+      return;
+    }
+    setLoginPrompt({ mode: "personal", topic: "" });
+  }, [auth, runPersonal]);
+
   const handleOAuthRedirect = useCallback(() => {
-    if (loginPromptTopic) {
+    if (loginPrompt) {
       try {
-        window.sessionStorage.setItem("rings:pendingTopic", loginPromptTopic);
+        if (loginPrompt.mode === "personal") {
+          window.sessionStorage.setItem("rings:pendingMode", "me");
+          window.sessionStorage.removeItem("rings:pendingTopic");
+        } else if (loginPrompt.topic) {
+          window.sessionStorage.setItem("rings:pendingTopic", loginPrompt.topic);
+          window.sessionStorage.removeItem("rings:pendingMode");
+        }
       } catch {
         /* 忽略 */
       }
     }
     window.location.href = "/api/auth/zhihu/start";
-  }, [loginPromptTopic]);
+  }, [loginPrompt]);
 
   const handleContinueGuest = useCallback(() => {
-    const target = loginPromptTopic;
-    setLoginPromptTopic(null);
+    const target = loginPrompt?.mode === "topic" ? loginPrompt.topic : null;
+    setLoginPrompt(null);
     try {
       window.sessionStorage.setItem("rings:guestSkipped", "1");
     } catch {
       /* 忽略 */
     }
     if (target) void run(target);
-  }, [loginPromptTopic, run]);
+  }, [loginPrompt, run]);
 
   // 浏览器前进/后退：回到无 topic 的 URL 时切回首屏，回到旧 topic 时重新加载
   useEffect(() => {
@@ -361,7 +415,7 @@ export default function App() {
           {/* 热榜弹幕：点一条就直接生成那个话题的年轮 */}
           <DanmakuLayer
             items={topics?.hot ?? []}
-            paused={loading || Boolean(loginPromptTopic)}
+            paused={loading || Boolean(loginPrompt)}
             onSelect={(item) => {
               // 热榜标题在服务端被截断过，检索要用完整标题，别把「…」带进搜索
               const query = (item.full ?? item.topic).replace(/…$/, "");
@@ -373,6 +427,8 @@ export default function App() {
             value={input}
             onChange={setInput}
             onSubmit={requestRun}
+            onPersonal={requestPersonal}
+            canPersonal={Boolean(auth && (auth.configured || auth.mock))}
             onCancel={cancelRun}
             topics={topics}
             loading={loading}
@@ -382,11 +438,12 @@ export default function App() {
             dataSource={health?.dataSource}
           />
           <LoginModal
-            open={Boolean(loginPromptTopic)}
-            topic={loginPromptTopic ?? ""}
+            open={Boolean(loginPrompt)}
+            mode={loginPrompt?.mode}
+            topic={loginPrompt?.topic ?? ""}
             onLogin={handleOAuthRedirect}
             onContinueGuest={handleContinueGuest}
-            onClose={() => setLoginPromptTopic(null)}
+            onClose={() => setLoginPrompt(null)}
           />
         </>
       )}
@@ -479,6 +536,7 @@ export default function App() {
               <DuelModal
                 open={duelOpen}
                 topic={result.topic}
+                personal={Boolean(result.meta.personal)}
                 years={result.years}
                 initialA={result.fromYear}
                 initialB={result.toYear}
@@ -490,6 +548,7 @@ export default function App() {
               <ShareCard
                 open={shareOpen}
                 topic={result.topic}
+                personal={Boolean(result.meta.personal)}
                 year={selectedYear}
                 onClose={() => setShareOpen(false)}
               />

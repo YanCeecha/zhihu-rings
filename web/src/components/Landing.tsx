@@ -5,6 +5,8 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   onSubmit: (topic: string) => void;
+  onPersonal?: () => void;
+  canPersonal?: boolean;
   onCancel?: () => void;
   topics: TopicGroup | null;
   loading: boolean;
@@ -16,7 +18,19 @@ type Props = {
 
 const PROGRESS_FALLBACK = ["正在检索知乎站内与全网内容…"];
 
-export default function Landing({ value, onChange, onSubmit, onCancel, topics, loading, elapsedSec = 0, progress, error }: Props) {
+export default function Landing({
+  value,
+  onChange,
+  onSubmit,
+  onPersonal,
+  canPersonal = false,
+  onCancel,
+  topics,
+  loading,
+  elapsedSec = 0,
+  progress,
+  error
+}: Props) {
   const [compact, setCompact] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches
   );
@@ -163,6 +177,20 @@ export default function Landing({ value, onChange, onSubmit, onCancel, topics, l
         {error && <div className="landing-error">{error}</div>}
 
         <div className="chips">
+          {canPersonal && onPersonal && (
+            <button
+              type="button"
+              className="chip chip-personal"
+              onClick={onPersonal}
+              disabled={loading}
+              title="基于你的公开知乎创作与收藏，生成专属年度年轮"
+            >
+              <span className="chip-star" aria-hidden="true">
+                ✦
+              </span>
+              <span className="chip-text">生成我的知乎年轮</span>
+            </button>
+          )}
           {chips.map((chip) => (
             <button
               key={chip.topic}

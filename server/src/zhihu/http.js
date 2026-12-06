@@ -12,13 +12,15 @@ export class ZhihuApiError extends Error {
   }
 }
 
-function authHeaders(secret) {
-  return {
+function authHeaders(secret, oauthToken) {
+  const headers = {
     Authorization: `Bearer ${secret}`,
     // 服务端校验秒级 Unix 时间戳，每次请求实时生成
     "X-Request-Timestamp": String(Math.floor(Date.now() / 1000)),
     "Content-Type": "application/json"
   };
+  if (oauthToken) headers["X-OAuth-Token"] = oauthToken;
+  return headers;
 }
 
 export function stripHtml(input = "") {
@@ -70,6 +72,35 @@ export function normalizeItem(raw, source) {
   };
 }
 
+/** 归一化用户数据接口（创作列表 / 收藏列表）返回条目，复用统一证据卡结构 */
+export function normalizeUserItem(raw, kind = "content") {
+  const rawUrl = String(raw.Url ?? "").trim();
+  const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : "";
+  // 收藏条目优先取收藏时间 FavTime（代表「那一年我关心这件事」），没有则退回内容创建时间 CreatedAt
+  const ts = Number(kind === "collection" ? (raw.FavTime || raw.CreatedAt || 0) : (raw.CreatedAt || 0));
+  const votes = Number(raw.LikeCount ?? 0);
+  const comments = Number(raw.CommentCount ?? 0);
+  const favNames = Array.isArray(raw.Favlists)
+    ? raw.Favlists.map((f) => String(f?.Title ?? "").trim()).filter(Boolean)
+    : [];
+  const prefix = kind === "content" ? "我的创作" : favNames[0] ? `收藏·${favNames[0]}` : "我的收藏";
+  return {
+    id: `${kind}-${String(raw.Url ?? raw.Title ?? Math.random().toString(36).slice(2)).slice(-32)}`,
+    title: cleanTitle(raw.Title ?? "") || (kind === "content" ? "我的知乎动态" : "我的知乎收藏"),
+    excerpt: stripHtml(raw.Summary ?? "").slice(0, 320),
+    url,
+    author: raw.Author?.Name ? `${prefix} · ${raw.Author.Name}` : prefix,
+    votes: Number.isFinite(votes) ? votes : 0,
+    comments: Number.isFinite(comments) ? comments : 0,
+    authority: 2,
+    ranking: 0,
+    time: Number.isFinite(ts) && ts > 0 ? ts * 1000 : null,
+    type: raw.ContentType ?? "answer",
+    source: "zhihu",
+    origin: kind
+  };
+}
+
 export function createHttpClient({ accessSecret = config.accessSecret, timeoutMs = 25000 } = {}) {
   // 全局节流：开放接口对瞬时并发敏感，所有请求按最小间隔排队，避免 30001
   const MIN_GAP_MS = 180;
@@ -82,7 +113,7 @@ export function createHttpClient({ accessSecret = config.accessSecret, timeoutMs
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
   }
 
-  async function request(endpoint, { method = "GET", query, body, retries = 2, timeout = timeoutMs } = {}) {
+  async function request(endpoint, { method = "GET", query, body, retries = 2, timeout = timeoutMs, oauthToken } = {}) {
     if (!accessSecret) {
       throw new ZhihuApiError("缺少 ZHIHU_ACCESS_SECRET，无法调用知乎开放接口", {
         code: "AUTH_REQUIRED",
@@ -104,7 +135,7 @@ export function createHttpClient({ accessSecret = config.accessSecret, timeoutMs
         await waitTurn();
         const response = await fetch(url, {
           method,
-          headers: authHeaders(accessSecret),
+          headers: authHeaders(accessSecret, oauthToken),
           body: body ? JSON.stringify(body) : undefined,
           signal: AbortSignal.timeout(timeout)
         });
@@ -256,6 +287,72 @@ export function createHttpClient({ accessSecret = config.accessSecret, timeoutMs
     async quota(apiIds) {
       const data = await request("/api/v1/quota", { query: { APIIDs: apiIds } });
       return data ?? [];
+    },
+
+    /** 授权用户公开创作列表：严格要求传入 oauthToken，绝不回退到 Access Secret 本人 */
+    async userContents(oauthToken, { contentType = "all", offset = 0, limit = 50 } = {}) {
+      if (!oauthToken) {
+        throw new ZhihuApiError("缺少用户 OAuth Token，无法读取个人创作", {
+          code: "OAUTH_TOKEN_REQUIRED",
+          endpoint: "/api/v1/user/contents"
+        });
+      }
+      const data = await request("/api/v1/user/contents", {
+        query: { ContentType: contentType, Offset: offset, Limit: Math.min(Math.max(limit, 1), 50) },
+        oauthToken
+      });
+      return {
+        items: (data?.Items ?? []).map((item) => normalizeUserItem(item, "content")),
+        paging: data?.Paging ?? { IsEnd: true, Totals: 0 }
+      };
+    },
+
+    /** 授权用户近期公开收藏 */
+    async userCollections(oauthToken, { limit = 50 } = {}) {
+      if (!oauthToken) {
+        throw new ZhihuApiError("缺少用户 OAuth Token，无法读取个人收藏", {
+          code: "OAUTH_TOKEN_REQUIRED",
+          endpoint: "/api/v1/user/collections"
+        });
+      }
+      const data = await request("/api/v1/user/collections", {
+        query: { Limit: Math.min(Math.max(limit, 1), 50) },
+        oauthToken
+      });
+      return (data?.Items ?? []).map((item) => normalizeUserItem(item, "collection"));
+    },
+
+    /** 授权用户公开收藏夹列表 */
+    async userFavlists(oauthToken, { limit = 20 } = {}) {
+      if (!oauthToken) {
+        throw new ZhihuApiError("缺少用户 OAuth Token，无法读取收藏夹列表", {
+          code: "OAUTH_TOKEN_REQUIRED",
+          endpoint: "/api/v1/user/favlists"
+        });
+      }
+      const data = await request("/api/v1/user/favlists", {
+        query: { Limit: Math.min(Math.max(limit, 1), 50) },
+        oauthToken
+      });
+      return (data?.Items ?? []).filter((f) => f?.IsPublic !== false && f?.UrlToken);
+    },
+
+    /** 指定公开收藏夹中的内容 */
+    async userFavlistContents(oauthToken, favlistUrlToken, { offset = 0, limit = 50 } = {}) {
+      if (!oauthToken) {
+        throw new ZhihuApiError("缺少用户 OAuth Token，无法读取收藏夹内容", {
+          code: "OAUTH_TOKEN_REQUIRED",
+          endpoint: "/api/v1/user/favlist_contents"
+        });
+      }
+      const data = await request("/api/v1/user/favlist_contents", {
+        query: { FavlistUrlToken: favlistUrlToken, Offset: offset, Limit: Math.min(Math.max(limit, 1), 50) },
+        oauthToken
+      });
+      return {
+        items: (data?.Items ?? []).map((item) => normalizeUserItem(item, "collection")),
+        paging: data?.Paging ?? { IsEnd: true, Totals: 0 }
+      };
     }
   };
 }

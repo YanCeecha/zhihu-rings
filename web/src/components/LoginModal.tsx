@@ -2,13 +2,14 @@ import { useEffect } from "react";
 
 type Props = {
   open: boolean;
+  mode?: "topic" | "personal";
   topic: string;
   onLogin: () => void;
   onContinueGuest: () => void;
   onClose: () => void;
 };
 
-export default function LoginModal({ open, topic, onLogin, onContinueGuest, onClose }: Props) {
+export default function LoginModal({ open, mode = "topic", topic, onLogin, onContinueGuest, onClose }: Props) {
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -19,6 +20,8 @@ export default function LoginModal({ open, topic, onLogin, onContinueGuest, onCl
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const isPersonal = mode === "personal";
 
   return (
     <div className="login-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label="知乎登录">
@@ -37,9 +40,15 @@ export default function LoginModal({ open, topic, onLogin, onContinueGuest, onCl
         </div>
 
         <span className="duel-kicker">ZHIHU OAUTH · 知乎登录</span>
-        <h2 className="login-title">登录后为你切开十年年轮</h2>
+        <h2 className="login-title">{isPersonal ? "登录生成你的专属知乎年轮" : "登录后为你切开十年年轮"}</h2>
         <p className="login-desc">
-          即将检索「<strong>{topic}</strong>」的十年真实回答。用知乎账号授权登录后会自动继续生成，无需重新输入。
+          {isPersonal ? (
+            <>授权后将基于你公开的知乎创作与收藏记录按年份切出专属年轮；仅用于本次分析，不修改你的任何内容。</>
+          ) : (
+            <>
+              即将检索「<strong>{topic}</strong>」的十年真实回答。用知乎账号授权登录后会自动继续生成，无需重新输入。
+            </>
+          )}
         </p>
 
         <div className="login-actions">
@@ -47,9 +56,11 @@ export default function LoginModal({ open, topic, onLogin, onContinueGuest, onCl
             前往知乎登录
             <span aria-hidden="true">→</span>
           </button>
-          <button type="button" className="login-guest" onClick={onContinueGuest}>
-            暂不登录，直接体验
-          </button>
+          {!isPersonal && (
+            <button type="button" className="login-guest" onClick={onContinueGuest}>
+              暂不登录，直接体验
+            </button>
+          )}
         </div>
       </div>
     </div>

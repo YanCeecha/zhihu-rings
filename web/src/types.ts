@@ -66,11 +66,19 @@ export type RingResult = {
   advice?: Advice | null;
   meta: {
     source: "live" | "mock";
+    personal?: boolean;
     generatedAt: string;
     model: string | null;
     aiFailed: boolean;
     warnings: string[];
-    stats: { items: number; years: number; zhihuItems: number; webItems: number };
+    stats: {
+      items: number;
+      years: number;
+      zhihuItems: number;
+      webItems: number;
+      contentItems?: number;
+      collectionItems?: number;
+    };
   };
   cache?: string;
 };
