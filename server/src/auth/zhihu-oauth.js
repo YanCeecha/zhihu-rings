@@ -84,6 +84,49 @@ export function parseUidLosslessly(text) {
   return JSON.parse(safe);
 }
 
+export function parseTokenResponse(text, status = 200) {
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = null;
+  }
+  const tokenObj = json?.access_token
+    ? json
+    : json?.data && typeof json.data === "object" && json.data.access_token
+      ? json.data
+      : null;
+  if (!tokenObj?.access_token) {
+    const detail =
+      (typeof json?.data === "string" && json.data) ||
+      json?.error ||
+      json?.message ||
+      `换取 access_token 失败（HTTP ${status}）`;
+    throw new Error(detail);
+  }
+  return tokenObj;
+}
+
+export function parseProfileResponse(text) {
+  let raw;
+  try {
+    raw = parseUidLosslessly(text);
+  } catch {
+    throw new Error("知乎用户信息格式异常");
+  }
+  const profile =
+    raw?.uid || raw?.hash_id
+      ? raw
+      : raw?.data && typeof raw.data === "object" && (raw.data.uid || raw.data.hash_id)
+        ? raw.data
+        : null;
+  if (!profile) {
+    const detail = (typeof raw?.data === "string" && raw.data) || raw?.message || raw?.error || "";
+    throw new Error(detail ? `获取知乎用户信息失败：${detail}` : "知乎用户信息缺少有效标识");
+  }
+  return profile;
+}
+
 export async function exchangeCode(code) {
   if (config.oauth.mock) {
     return { access_token: `mock-${code}`, token_type: "Bearer", expires_in: 7200 };
@@ -104,16 +147,7 @@ export async function exchangeCode(code) {
     signal: AbortSignal.timeout(20000)
   });
   const text = await response.text();
-  let json = null;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    json = null;
-  }
-  if (!json?.access_token) {
-    throw new Error(json?.error ?? json?.message ?? `换取 access_token 失败（HTTP ${response.status}）`);
-  }
-  return json;
+  return parseTokenResponse(text, response.status);
 }
 
 export async function fetchProfile(accessToken) {
@@ -133,14 +167,7 @@ export async function fetchProfile(accessToken) {
   });
   const text = await response.text();
   if (!response.ok) throw new Error(`获取知乎用户信息失败（HTTP ${response.status}）`);
-  let profile;
-  try {
-    profile = parseUidLosslessly(text);
-  } catch {
-    throw new Error("知乎用户信息格式异常");
-  }
-  if (!profile?.uid && !profile?.hash_id) throw new Error("知乎用户信息缺少有效标识");
-  return profile;
+  return parseProfileResponse(text);
 }
 
 /** 会话签名密钥：优先用 OAuth app key（只存服务端），没配置时退回本地开发值 */
@@ -186,21 +213,16 @@ function tokenCipherKey() {
   return crypto.createHash("sha256").update(`rings-oauth-tok:${sessionSecret()}`).digest();
 }
 
-/**
- * 加密保存 OAuth access_token 到独立 HttpOnly Cookie（AES-256-GCM）。
- * 浏览器 JS 不可读、服务端任意云函数实例可解密，绝不把明文 token 暴露给前端或日志。
- */
-export function encryptToken(token, expiresAt = Date.now() + SESSION_TTL_MS) {
-  if (!token) return "";
+function encryptJson(payload) {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", tokenCipherKey(), iv);
-  const plain = JSON.stringify({ t: String(token), e: Number(expiresAt) });
+  const plain = JSON.stringify(payload);
   const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return `${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
 }
 
-export function decryptToken(encoded) {
+function decryptJson(encoded) {
   if (!encoded || typeof encoded !== "string") return null;
   const parts = encoded.split(".");
   if (parts.length !== 3) return null;
@@ -212,45 +234,91 @@ export function decryptToken(encoded) {
     const decipher = crypto.createDecipheriv("aes-256-gcm", tokenCipherKey(), iv);
     decipher.setAuthTag(tag);
     const plain = Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
-    const payload = JSON.parse(plain);
-    if (!payload?.t || !payload?.e || payload.e < Date.now()) return null;
-    return String(payload.t);
+    return JSON.parse(plain);
   } catch {
     return null;
   }
 }
 
-export function createSession({ token, profile }) {
-  const payload = {
-    u: {
-      uid: String(profile.uid ?? ""),
-      name: profile.fullname ?? "知乎用户",
-      headline: profile.headline ?? "",
-      avatar: profile.avatar_path ?? ""
-    },
-    e: Date.now() + SESSION_TTL_MS
+/**
+ * 加密保存 OAuth access_token（AES-256-GCM），保留导出供旧 Cookie 兼容与单测使用。
+ */
+export function encryptToken(token, expiresAt = Date.now() + SESSION_TTL_MS) {
+  if (!token) return "";
+  return encryptJson({ t: String(token), e: Number(expiresAt) });
+}
+
+export function decryptToken(encoded) {
+  const payload = decryptJson(encoded);
+  if (!payload?.t || !payload?.e || payload.e < Date.now()) return null;
+  return String(payload.t);
+}
+
+/**
+ * 单条 AES-256-GCM 加密会话：把用户基础信息与 OAuth access_token 合并进同一条 HttpOnly Cookie（rings_sid）。
+ * 为什么必须单条 Cookie：腾讯云 CloudBase HTTP 网关（tcbgw）不支持多条 Set-Cookie 数组，
+ * 发两条时会吞掉第一条 rings_sid 导致跳回后始终未登录；单条加密 Cookie 既跨多实例无状态自证，
+ * 又保证浏览器 JS 不可读、网关 100% 透传。
+ */
+export function createSession({ token = "", tokenExpiresIn, profile }) {
+  const now = Date.now();
+  const sessionExpiresAt = now + SESSION_TTL_MS;
+  const rawTokSec = Number(tokenExpiresIn);
+  const tokenExpiresAt =
+    token && Number.isFinite(rawTokSec) && rawTokSec > 0
+      ? now + Math.min(rawTokSec * 1000, SESSION_TTL_MS)
+      : sessionExpiresAt;
+  const user = {
+    uid: String(profile.uid ?? profile.hash_id ?? ""),
+    name: String(profile.fullname ?? profile.name ?? "知乎用户"),
+    headline: String(profile.headline ?? ""),
+    avatar: String(profile.avatar_path ?? profile.avatar_url ?? profile.avatar ?? "")
   };
-  const sid = signToken(payload);
-  // 只是本地统计与「同实例快速命中」，不作为唯一真源
+  const payload = {
+    u: user,
+    t: token ? String(token) : "",
+    te: token ? tokenExpiresAt : 0,
+    e: sessionExpiresAt
+  };
+  const sid = encryptJson(payload);
   pruneExpired(sessions);
-  sessions.set(sid, { token, user: payload.u, expiresAt: payload.e });
+  sessions.set(sid, { token: payload.t, tokenExpiresAt: payload.te, user, expiresAt: sessionExpiresAt });
   return sid;
 }
 
 export function getSession(sid) {
   if (!sid) return null;
+  const now = Date.now();
   const cached = sessions.get(sid);
   if (cached) {
-    if (cached.expiresAt < Date.now()) {
+    if (cached.expiresAt < now) {
       sessions.delete(sid);
       return null;
     }
-    return cached;
+    const validToken = cached.token && (!cached.tokenExpiresAt || cached.tokenExpiresAt > now) ? cached.token : "";
+    return { ...cached, token: validToken };
   }
+
+  // 优先解析新版 3 段式 AES-256-GCM 单条加密会话
+  const decrypted = decryptJson(sid);
+  if (decrypted && decrypted.u && decrypted.e && decrypted.e > now) {
+    const validToken = decrypted.t && (!decrypted.te || decrypted.te > now) ? String(decrypted.t) : "";
+    const session = {
+      token: validToken,
+      tokenExpiresAt: Number(decrypted.te || 0),
+      user: decrypted.u,
+      expiresAt: decrypted.e
+    };
+    pruneExpired(sessions, now);
+    sessions.set(sid, session);
+    return session;
+  }
+
+  // 向后兼容旧版 2 段式 HMAC 签名 Cookie
   const payload = verifyToken(sid);
   if (!payload || !payload.u) return null;
-  pruneExpired(sessions);
-  const session = { token: "", user: payload.u, expiresAt: payload.e };
+  pruneExpired(sessions, now);
+  const session = { token: "", tokenExpiresAt: 0, user: payload.u, expiresAt: payload.e };
   sessions.set(sid, session);
   return session;
 }

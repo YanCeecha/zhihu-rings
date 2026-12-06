@@ -15,7 +15,6 @@ import {
   createSession,
   decryptToken,
   destroySession,
-  encryptToken,
   exchangeCode,
   fetchProfile,
   getSession,
@@ -139,7 +138,8 @@ const PERSONAL_VERSION = 1;
 
 function resolveUserAuth(req) {
   const session = getSession(readCookie(req, SESSION_COOKIE));
-  const oauthToken = decryptToken(readCookie(req, TOKEN_COOKIE)) || session?.token || "";
+  // 优先读取合并在单条加密 rings_sid 里的 token，向后兼容旧 rings_tok Cookie
+  const oauthToken = session?.token || decryptToken(readCookie(req, TOKEN_COOKIE)) || "";
   return { session, oauthToken };
 }
 
@@ -343,20 +343,17 @@ function buildCookie(name, value, req, maxAgeSec) {
   return attributes.join("; ");
 }
 
-function setSessionCookie(res, req, sid, encryptedTok = "", tokMaxAgeSec = 60 * 60 * 12) {
-  const cookies = [buildCookie(SESSION_COOKIE, sid, req, 60 * 60 * 12)];
-  if (encryptedTok) cookies.push(buildCookie(TOKEN_COOKIE, encryptedTok, req, tokMaxAgeSec));
-  res.setHeader("Set-Cookie", cookies);
+function setSessionCookie(res, req, sid) {
+  // 严格只下发单条 Set-Cookie 字符串：CloudBase 网关 tcbgw 会丢弃多值 Set-Cookie 数组中的前序 Cookie
+  res.setHeader("Set-Cookie", buildCookie(SESSION_COOKIE, sid, req, 60 * 60 * 12));
 }
 
 function clearSessionCookie(res, req) {
-  res.setHeader("Set-Cookie", [
-    buildCookie(SESSION_COOKIE, "", req, 0),
-    buildCookie(TOKEN_COOKIE, "", req, 0)
-  ]);
+  res.setHeader("Set-Cookie", buildCookie(SESSION_COOKIE, "", req, 0));
 }
 
 app.get("/api/auth/status", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   const { session, oauthToken } = resolveUserAuth(req);
   res.json({
     ...oauthStatus(),
@@ -410,11 +407,8 @@ app.get("/api/auth/zhihu/callback", async (req, res) => {
   try {
     const token = await exchangeCode(code);
     const profile = await fetchProfile(token.access_token);
-    const sid = createSession({ token: token.access_token, profile });
-    const rawExpires = Number(token.expires_in);
-    const tokMaxAge = Number.isFinite(rawExpires) && rawExpires > 0 ? Math.min(rawExpires, 60 * 60 * 12) : 60 * 60 * 12;
-    const encryptedTok = encryptToken(token.access_token, Date.now() + tokMaxAge * 1000);
-    setSessionCookie(res, req, sid, encryptedTok, tokMaxAge);
+    const sid = createSession({ token: token.access_token, tokenExpiresIn: token.expires_in, profile });
+    setSessionCookie(res, req, sid);
     res.redirect("/?login=ok");
   } catch (error) {
     log("oauth failed", error?.message);
