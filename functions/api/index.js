@@ -29,8 +29,8 @@ function getHandler() {
 }
 
 exports.main = async (event, context) => {
-  // 调试用：直接把网关事件回显出来，便于核对字段名
-  if (event && (event.path === "/api/echo" || event.requestContext?.path === "/api/echo")) {
+  // 调试用：仅在显式开启 DEBUG_ECHO=1 时回显网关事件，生产默认关闭
+  if (process.env.DEBUG_ECHO === "1" && event && (event.path === "/api/echo" || event.requestContext?.path === "/api/echo")) {
     return {
       statusCode: 200,
       headers: { "content-type": "application/json; charset=utf-8" },

@@ -10,6 +10,7 @@ type Props = {
 export default function ShareCard({ open, topic, year, onClose }: Props) {
   const [copied, setCopied] = useState(false);
   const [ideaCopied, setIdeaCopied] = useState(false);
+  const [pngBusy, setPngBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -64,6 +65,41 @@ export default function ShareCard({ open, topic, year, onClose }: Props) {
     }
   };
 
+  const downloadPng = async () => {
+    setPngBusy(true);
+    try {
+      const response = await fetch(posterUrl);
+      const svgText = await response.text();
+      const svgBlob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
+      const blobUrl = URL.createObjectURL(svgBlob);
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error("海报图像加载失败"));
+          el.src = blobUrl;
+        });
+        const canvas = document.createElement("canvas");
+        canvas.width = 1080;
+        canvas.height = 1440;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Canvas 不可用");
+        ctx.drawImage(img, 0, 0, 1080, 1440);
+        const pngUrl = canvas.toDataURL("image/png");
+        const link = document.createElement("a");
+        link.href = pngUrl;
+        link.download = `知乎年轮-${topic}.png`;
+        link.click();
+      } finally {
+        URL.revokeObjectURL(blobUrl);
+      }
+    } catch {
+      /* 若浏览器限制 Canvas 导出，用户仍可点下方 SVG 下载 */
+    } finally {
+      setPngBusy(false);
+    }
+  };
+
   return (
     <div className="share-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label="分享卡">
       <div className="share-panel" onClick={(event) => event.stopPropagation()}>
@@ -83,8 +119,11 @@ export default function ShareCard({ open, topic, year, onClose }: Props) {
             <p className="share-hint">
               分享卡会带上话题、{year ?? "最新"} 年的主流答案、共识度、阵营占比，以及底部的决策卡（这条论据今天还能不能用）。下载后可以直接发到朋友圈、小红书或知乎想法。
             </p>
-            <a className="button button-primary" href={posterUrl} download={`知乎年轮-${topic}.svg`}>
-              下载分享卡（SVG）
+            <button type="button" className="button button-primary" onClick={downloadPng} disabled={pngBusy}>
+              {pngBusy ? "正在生成 PNG…" : "下载分享卡（PNG）"}
+            </button>
+            <a className="button button-ghost" href={posterUrl} download={`知乎年轮-${topic}.svg`}>
+              下载矢量图（SVG）
             </a>
             <button type="button" className="button button-ghost" onClick={copy}>
               {copied ? "链接已复制 ✓" : "复制年轮链接"}
@@ -93,7 +132,7 @@ export default function ShareCard({ open, topic, year, onClose }: Props) {
               {ideaCopied ? "文案已复制 ✓" : "复制想法文案（含推荐语）"}
             </button>
             <code className="share-url">{shareUrl}</code>
-            <p className="share-note">SVG 可直接拖进微信/iOS 备忘录转成图片，或丢进浏览器另存为 PNG。</p>
+            <p className="share-note">PNG 可直接发微信朋友圈、小红书与知乎想法；SVG 适合高清排版或缩放。</p>
           </div>
         </div>
       </div>

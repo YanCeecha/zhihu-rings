@@ -24,8 +24,15 @@ function isAbort(error: unknown): boolean {
   return Boolean(error && typeof error === "object" && (error as { name?: string }).name === "AbortError");
 }
 
+export class CancelledError extends Error {
+  constructor() {
+    super("已取消生成");
+    this.name = "CancelledError";
+  }
+}
+
 /**
- * 统一 JSON 请求：带超时 + 容错解析。
+ * 统一 JSON 请求：带超时 + 外部取消 + 容错解析。
  * 网关/云函数出错时常回一页 HTML，直接 res.json() 会抛 "Unexpected token '<'"，
  * 用户看不懂也没有下一步动作，所以这里一律换成能照着做的提示。
  */
@@ -33,17 +40,23 @@ async function requestJson<T>(
   input: string,
   init: RequestInit,
   timeoutMs: number,
-  timeoutHint: string
+  timeoutHint: string,
+  externalSignal?: AbortSignal
 ): Promise<T> {
+  if (externalSignal?.aborted) throw new CancelledError();
   const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
   try {
     response = await fetch(input, { ...init, signal: controller.signal });
   } catch (error) {
+    if (externalSignal?.aborted) throw new CancelledError();
     throw new Error(isAbort(error) ? timeoutHint : "连不上服务，检查网络后重试一次");
   } finally {
     clearTimeout(timer);
+    externalSignal?.removeEventListener("abort", onExternalAbort);
   }
 
   const text = await response.text().catch(() => "");
@@ -85,11 +98,16 @@ export function fetchHealth(): Promise<HealthInfo> {
 export function generateRings(
   topic: string,
   onProgress: (event: ProgressEvent) => void,
-  options: { streaming?: boolean } = {}
+  options: { streaming?: boolean; signal?: AbortSignal } = {}
 ): Promise<RingResult> {
   return new Promise((resolve, reject) => {
+    const { signal } = options;
+    if (signal?.aborted) {
+      reject(new CancelledError());
+      return;
+    }
     if (options.streaming === false || typeof EventSource === "undefined") {
-      void generateViaJson(topic).then(resolve, reject);
+      void generateViaJson(topic, signal).then(resolve, reject);
       return;
     }
 
@@ -98,13 +116,16 @@ export function generateRings(
     let settled = false;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
 
+    const onAbort = () => finish(() => reject(new CancelledError()));
     const finish = (callback: () => void) => {
       if (settled) return;
       settled = true;
       if (watchdog) clearTimeout(watchdog);
+      signal?.removeEventListener("abort", onAbort);
       source.close();
       callback();
     };
+    signal?.addEventListener("abort", onAbort, { once: true });
 
     // 连接可能既不报错也不给结果，一直挂着；用看门狗兜底，别让用户无限等
     watchdog = setTimeout(() => finish(() => reject(new Error(TIMEOUT_GENERATE_HINT))), TIMEOUT_GENERATE_MS);
@@ -131,18 +152,19 @@ export function generateRings(
     source.onerror = () => {
       // EventSource 连接断开：不自动重连，改用一次性请求兜底
       finish(() => {
-        void generateViaJson(topic).then(resolve, reject);
+        void generateViaJson(topic, signal).then(resolve, reject);
       });
     };
   });
 }
 
-function generateViaJson(topic: string): Promise<RingResult> {
+function generateViaJson(topic: string, signal?: AbortSignal): Promise<RingResult> {
   return requestJson<RingResult>(
     `/api/rings?topic=${encodeURIComponent(topic)}`,
     {},
     TIMEOUT_GENERATE_MS,
-    TIMEOUT_GENERATE_HINT
+    TIMEOUT_GENERATE_HINT,
+    signal
   );
 }
 

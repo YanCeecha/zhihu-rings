@@ -306,8 +306,8 @@ async function collect({ client, topic, onEvent }) {
 }
 
 /** 当某些年份没有样本时，用全网搜索的时间过滤器补采，让年轮不至于出现空洞 */
-/** 把直答给出的「按年主张」与原始材料对齐：证据 id 必须真实存在，份额归一化 */
-function mergeAiYears({ aiYears, buckets, allItems }) {
+/** 把直答给出的「按年主张」与原始材料对齐：证据 id 必须真实存在，重复立场合并，份额归一化 */
+export function mergeAiYears({ aiYears, buckets, allItems }) {
   const byId = new Map(allItems.map((entry) => [entry.id, entry]));
   const aiByYear = new Map(aiYears.map((year) => [year.year, year]));
 
@@ -317,23 +317,38 @@ function mergeAiYears({ aiYears, buckets, allItems }) {
 
     if (!ai) return fallback;
 
-    const stances = ai.stances
-      .map((stance) => {
-        const evidence = stance.evidence
-          .map((id) => byId.get(id))
-          .filter(Boolean)
-          .slice(0, 4);
-        return {
-          key: stance.key,
-          label: stance.label,
-          color: STANCE_META[stance.key]?.color ?? STANCE_META.neutral.color,
-          share: stance.share,
-          claim: stance.claim || evidence[0]?.title || "",
-          evidence: evidence.length ? evidence : bucket.items.slice(0, 2)
-        };
-      })
-      .filter((stance) => stance.share > 0.02 && (stance.evidence.length || stance.claim));
+    const mergedByKey = new Map();
+    for (const stance of ai.stances ?? []) {
+      const evidence = (stance.evidence ?? [])
+        .map((id) => byId.get(id))
+        .filter(Boolean)
+        .slice(0, 4);
+      const item = {
+        key: stance.key,
+        label: stance.label,
+        color: STANCE_META[stance.key]?.color ?? STANCE_META.neutral.color,
+        share: stance.share,
+        claim: stance.claim || evidence[0]?.title || "",
+        evidence: evidence.length ? evidence : bucket.items.slice(0, 2)
+      };
+      if (item.share <= 0.02 || (!item.evidence.length && !item.claim)) continue;
 
+      const existing = mergedByKey.get(item.key);
+      if (existing) {
+        existing.share += item.share;
+        const seenIds = new Set(existing.evidence.map((entry) => entry.id));
+        for (const entry of item.evidence) {
+          if (!seenIds.has(entry.id) && existing.evidence.length < 4) {
+            seenIds.add(entry.id);
+            existing.evidence.push(entry);
+          }
+        }
+      } else {
+        mergedByKey.set(item.key, item);
+      }
+    }
+
+    const stances = [...mergedByKey.values()];
     if (!stances.length) return fallback;
 
     const sum = stances.reduce((total, stance) => total + stance.share, 0);

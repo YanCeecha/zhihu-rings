@@ -10,8 +10,9 @@ type Props = {
 };
 
 function EvidenceCard({ item }: { item: Evidence }) {
+  const safeHref = /^https?:\/\//i.test(item.url) ? item.url : undefined;
   return (
-    <a className="evidence-card" href={item.url} target="_blank" rel="noreferrer noopener">
+    <a className="evidence-card" href={safeHref} target="_blank" rel="noreferrer noopener">
       <span className="evidence-title">{item.title || "（无标题）"}</span>
       <span className="evidence-meta">
         {item.author || "知乎用户"}
@@ -88,41 +89,42 @@ export default function DetailPanel({ result, year, selectedStance, onSelectStan
     <div className="detail-panel">
       <ConsensusSpark years={result.years} currentYear={year.year} />
 
-      <h2 className="detail-headline">{year.headline}</h2>
-      <p className="detail-dominant">{year.dominant}</p>
-      {year.shift && <p className="detail-shift">{year.shift}</p>}
+      <div key={year.year} className="detail-fade">
+        <h2 className="detail-headline">{year.headline}</h2>
+        <p className="detail-dominant">{year.dominant}</p>
+        {year.shift && <p className="detail-shift">{year.shift}</p>}
 
+        <div className="stances">
+          {year.stances.map((stance) => {
+            const active = selectedStance === stance.key;
+            const dim = selectedStance && !active;
+            return (
+              <button
+                key={stance.key}
+                type="button"
+                className={`stance-row${active ? " is-active" : ""}${dim ? " is-dim" : ""}`}
+                onClick={() => onSelectStance(active ? null : stance.key)}
+              >
+                <span className="stance-swatch" style={{ background: `var(--stance-${stance.key})` }} />
+                <span className="stance-label">{stance.label}</span>
+                <span className="stance-bar">
+                  <i style={{ width: `${Math.max(stance.share * 100, 3)}%`, background: `var(--stance-${stance.key})` }} />
+                </span>
+                <span className="stance-share">{Math.round(stance.share * 100)}</span>
+              </button>
+            );
+          })}
+        </div>
 
-      <div className="stances">
-        {year.stances.map((stance) => {
-          const active = selectedStance === stance.key;
-          const dim = selectedStance && !active;
-          return (
-            <button
-              key={stance.key}
-              type="button"
-              className={`stance-row${active ? " is-active" : ""}${dim ? " is-dim" : ""}`}
-              onClick={() => onSelectStance(active ? null : stance.key)}
-            >
-              <span className="stance-swatch" style={{ background: `var(--stance-${stance.key})` }} />
-              <span className="stance-label">{stance.label}</span>
-              <span className="stance-bar">
-                <i style={{ width: `${Math.max(stance.share * 100, 3)}%`, background: `var(--stance-${stance.key})` }} />
-              </span>
-              <span className="stance-share">{Math.round(stance.share * 100)}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="evidence-list">
-        {evidence.length === 0 ? (
-          <p className="evidence-empty">
-            {selectedStance ? "这个阵营在这一年没有留下可点开的原文" : "这一年没有抓到可点开的原文"}
-          </p>
-        ) : (
-          evidence.map((item) => <EvidenceCard key={item.id + item.url} item={item} />)
-        )}
+        <div className="evidence-list">
+          {evidence.length === 0 ? (
+            <p className="evidence-empty">
+              {selectedStance ? "这个阵营在这一年没有留下可点开的原文" : "这一年没有抓到可点开的原文"}
+            </p>
+          ) : (
+            evidence.map((item) => <EvidenceCard key={item.id + item.url} item={item} />)
+          )}
+        </div>
       </div>
 
       <button type="button" className="duel-cta" onClick={onOpenDuel}>

@@ -29,6 +29,7 @@ import {
 export function createApp({ serveStatic = true, staticDir = config.webDist } = {}) {
 const app = express();
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 app.use(express.json({ limit: "256kb" }));
 
 // 简易内存限流：保护开放接口额度，避免演示期间被刷爆
@@ -37,6 +38,11 @@ function rateLimit({ windowMs = 60 * 60 * 1000, max = 30 } = {}) {
   return (req, res, next) => {
     const key = req.ip ?? "anonymous";
     const now = Date.now();
+    if (buckets.size > 500) {
+      for (const [k, v] of buckets) {
+        if (now > v.resetAt) buckets.delete(k);
+      }
+    }
     const record = buckets.get(key) ?? { count: 0, resetAt: now + windowMs };
     if (now > record.resetAt) {
       record.count = 0;
@@ -52,8 +58,12 @@ function rateLimit({ windowMs = 60 * 60 * 1000, max = 30 } = {}) {
   };
 }
 
+let sharedLiveClient = null;
 function liveClient() {
-  return createHttpClient({ accessSecret: config.accessSecret });
+  if (!sharedLiveClient) {
+    sharedLiveClient = createHttpClient({ accessSecret: config.accessSecret });
+  }
+  return sharedLiveClient;
 }
 
 const CURATED_TOPICS = [
@@ -125,7 +135,7 @@ const RINGS_VERSION = 9;
 app.get("/api/rings", rateLimit({ max: 40 }), async (req, res) => {
   const rawTopic = String(req.query.topic ?? "").trim();
   const topic = rawTopic.slice(0, 40);
-  const stream = String(req.query.stream ?? "") === "1";
+  const stream = !config.noSse && String(req.query.stream ?? "") === "1";
 
   if (!topic) {
     res.status(400).json({ error: "BAD_TOPIC", message: "请先输入一个话题" });
@@ -167,7 +177,7 @@ app.get("/api/rings", rateLimit({ max: 40 }), async (req, res) => {
     res.end();
   }
 
-  req.on("close", () => clearInterval(heartbeat));
+  res.on("close", () => clearInterval(heartbeat));
 });
 
 app.get("/api/duel", rateLimit({ max: 60 }), async (req, res) => {

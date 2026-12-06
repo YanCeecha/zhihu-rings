@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { RingResult } from "../types";
 
@@ -28,16 +28,20 @@ type Props = {
   onSelect: (year: number, stanceKey?: string) => void;
 };
 
-export default function RingChart({ result, selectedYear, selectedStance, onSelect }: Props) {
+function RingChart({ result, selectedYear, selectedStance, onSelect }: Props) {
   const [hoverYear, setHoverYear] = useState<number | null>(null);
-  // 拖拽旋转 / 滚轮缩放：让年轮可以被「拨动」
+  // 拖拽旋转 / 滚轮缩放：拖拽中直接改 SVG transform 避免逐像素触发 React 重渲染
   const [angle, setAngle] = useState(0);
   const [scale, setScale] = useState(1);
+  const angleRef = useRef(0);
+  const rotGroupRef = useRef<SVGGElement | null>(null);
   const dragRef = useRef<{ x: number; angle: number; moved: boolean } | null>(null);
 
   const resetView = () => {
+    angleRef.current = 0;
     setAngle(0);
     setScale(1);
+    rotGroupRef.current?.setAttribute("transform", `rotate(0 ${CX} ${CY})`);
   };
 
   useEffect(() => {
@@ -92,7 +96,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
         }}
         onDoubleClick={resetView}
         onPointerDown={(event) => {
-          dragRef.current = { x: event.clientX, angle, moved: false };
+          dragRef.current = { x: event.clientX, angle: angleRef.current, moved: false };
           (event.target as Element).setPointerCapture?.(event.pointerId);
         }}
         onPointerMove={(event) => {
@@ -100,13 +104,21 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
           if (!drag) return;
           const delta = event.clientX - drag.x;
           if (Math.abs(delta) > 6) drag.moved = true;
-          if (drag.moved) setAngle(drag.angle + delta * 0.35);
+          if (drag.moved) {
+            const nextAngle = drag.angle + delta * 0.35;
+            angleRef.current = nextAngle;
+            rotGroupRef.current?.setAttribute("transform", `rotate(${nextAngle} ${CX} ${CY})`);
+          }
         }}
         onPointerUp={() => {
+          if (dragRef.current?.moved) setAngle(angleRef.current);
           // 拖拽结束后延后一帧再清空，避免把拖拽误判成点击
           window.setTimeout(() => {
             dragRef.current = null;
           }, 0);
+        }}
+        onPointerCancel={() => {
+          dragRef.current = null;
         }}
       >
         <defs>
@@ -123,10 +135,15 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
             <stop offset="55%" stopColor="rgba(232,176,75,0.05)" />
             <stop offset="100%" stopColor="rgba(232,176,75,0)" />
           </radialGradient>
-          <radialGradient id="hub-fill" cx="42%" cy="34%" r="80%">
+          <radialGradient id="hub-fill-dark" cx="42%" cy="34%" r="80%">
             <stop offset="0%" stopColor="#171410" />
             <stop offset="60%" stopColor="#0a0b0e" />
             <stop offset="100%" stopColor="#070809" />
+          </radialGradient>
+          <radialGradient id="hub-fill-amber" cx="42%" cy="34%" r="80%">
+            <stop offset="0%" stopColor="#fdf6e8" />
+            <stop offset="60%" stopColor="#f7ecd6" />
+            <stop offset="100%" stopColor="#f1e3c8" />
           </radialGradient>
           <linearGradient id="bark-fade" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="rgba(232,176,75,0.42)" />
@@ -160,7 +177,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
             y1={CY - MAX_R - 14}
             x2={RULER_X}
             y2={CY - R0 + 14}
-            stroke="rgba(255,255,255,0.12)"
+            className="ruler-line"
             strokeWidth={1}
           />
           {geometry.map(({ year, radius }) => {
@@ -172,7 +189,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
                   y1={CY - radius}
                   x2={RULER_X + (isSelected ? 11 : 8)}
                   y2={CY - radius}
-                  stroke={isSelected ? "rgba(232,176,75,0.9)" : "rgba(255,255,255,0.16)"}
+                  className={`ruler-tick${isSelected ? " is-selected" : ""}`}
                   strokeWidth={1}
                 />
                 <text
@@ -190,7 +207,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
           })}
         </g>
 
-        <g transform={`rotate(${angle} ${CX} ${CY})`}>
+        <g ref={rotGroupRef} transform={`rotate(${angle} ${CX} ${CY})`}>
         {geometry.map(({ year, radius, arcs, index }) => {
           const isActive = activeYear === year.year;
           const isSelected = selectedYear === year.year;
@@ -218,7 +235,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
                 cy={CY}
                 r={radius - thickness * 0.28}
                 fill="none"
-                stroke="rgba(255,255,255,0.05)"
+                className="ring-grain"
                 strokeWidth={0.8}
               />
               <circle
@@ -226,7 +243,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
                 cy={CY}
                 r={radius + thickness * 0.28}
                 fill="none"
-                stroke="rgba(0,0,0,0.28)"
+                className="ring-grain is-outer"
                 strokeWidth={0.8}
               />
 
@@ -286,7 +303,7 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
           cy={CY}
           r={gaugeRadius}
           fill="none"
-          stroke="rgba(255,255,255,0.07)"
+          className="hub-gauge-track"
           strokeWidth={2.4}
           strokeDasharray={`${(gaugeSweep / 360) * 2 * Math.PI * gaugeRadius} 999`}
           transform={`rotate(135 ${CX} ${CY})`}
@@ -320,8 +337,11 @@ export default function RingChart({ result, selectedYear, selectedStance, onSele
       <p className="ring-hint">
         <span>拖拽旋转</span>
         <span className="ring-hint-wheel">滚轮缩放</span>
+        <span>← / → 切年份</span>
         <span>双击复位</span>
       </p>
     </div>
   );
 }
+
+export default memo(RingChart);

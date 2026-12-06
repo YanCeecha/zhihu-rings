@@ -89,3 +89,16 @@ test("buildRings（演示样本）：端到端产出决策卡", async () => {
   assert.ok(result.advice.move.length > 0);
   assert.equal(result.advice.basis.toYear, result.years[result.years.length - 1].year);
 });
+
+test("ruleAdvice：十年主流立场稳固时，不误把首年主流标题标为已过期", () => {
+  const advice = ruleAdvice({
+    topic: "坚持运动值得吗",
+    years: [
+      year(2017, "规律运动明显改善精力", [["support", 0.8, "值得坚持"]], 82),
+      year(2021, "规律运动仍是健康基础", [["support", 0.78, "长期有益"]], 80),
+      year(2026, "长期运动收益稳定", [["support", 0.75, "依然值得"]], 78)
+    ]
+  });
+  assert.equal(advice.expired.length, 0, "主流未衰退时不应误判为已过期");
+  assert.ok(advice.stillTrue.length >= 1);
+});

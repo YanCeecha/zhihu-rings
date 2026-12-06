@@ -2029,11 +2029,9 @@ select {
 }
 
 .duel-cta {
-  position: sticky;
-  bottom: 14px;
-  margin-bottom: 14px;
+  margin-top: 4px;
+  margin-bottom: 12px;
   flex: none;
-  backdrop-filter: blur(14px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2350,6 +2348,22 @@ select {
 :root[data-theme="amber"] .toast {
   background: #fdf6e8;
   color: var(--ink-2);
+}
+
+:root[data-theme="amber"] .duel-controls select option {
+  background: #fdf6e8;
+  color: var(--ink);
+}
+
+:root[data-theme="amber"] .landing-error,
+:root[data-theme="amber"] .duel-error {
+  color: #8c3419;
+  background: rgba(164, 73, 47, 0.1);
+  border-color: rgba(164, 73, 47, 0.3);
+}
+
+:root[data-theme="amber"] .sheet-handle {
+  background: rgba(74, 50, 24, 0.24);
 }
 
 
@@ -2927,10 +2941,25 @@ select {
   }
 }
 
-/* 决策卡常驻横条会压住页面最后 40px：年轮区与右侧面板都按「减去横条」计算高度 */
-.view-rings .panel {
-  height: calc(100vh - 120px);
-  max-height: calc(100vh - 120px);
+/* 决策卡常驻横条会压住页面最后 40px：桌面端按「减去横条」计算高度，移动端抽屉底部避让横条 */
+@media (min-width: 981px) {
+  .view-rings .panel {
+    height: calc(100vh - 120px);
+    max-height: calc(100vh - 120px);
+  }
+}
+
+@media (max-width: 980px) {
+  .view-rings .panel {
+    bottom: 44px;
+    height: 62vh;
+    max-height: 62vh;
+  }
+
+  .duel-head {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
 }
 
 .view-rings .detail-panel {
@@ -2966,4 +2995,119 @@ select {
 
 .verdict-move {
   flex-wrap: wrap;
+}
+
+/* 等待卡耗时与取消操作 */
+.loading-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.loading-elapsed {
+  font-variant-numeric: tabular-nums;
+}
+
+.loading-cancel {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  font-size: 12px;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+.loading-cancel:hover {
+  color: var(--ink);
+  border-color: var(--amber);
+}
+
+/* 移动端关闭全屏噪点混合层，降低滚动重绘开销 */
+@media (max-width: 768px) {
+  .app-grain {
+    display: none;
+  }
+}
+
+/* ============================== 轻量淡入淡出与转场动效 ============================== */
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-up-sm {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.landing-inner {
+  animation: fade-up 0.48s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.view-rings .topbar {
+  animation: fade-up-sm 0.32s ease both;
+}
+
+.view-rings .studio {
+  animation: fade-up 0.42s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.detail-fade {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  animation: fade-up-sm 0.26s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.detail-fade .evidence-card {
+  animation: fade-up-sm 0.3s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.detail-fade .evidence-card:nth-child(2) {
+  animation-delay: 45ms;
+}
+
+.detail-fade .evidence-card:nth-child(3) {
+  animation-delay: 90ms;
+}
+
+.loading-veil {
+  animation: verdict-fade 0.22s ease both;
+}
+
+.loading-line {
+  animation: fade-up-sm 0.28s ease both;
+}
+
+.verdict {
+  animation: fade-up-sm 0.38s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.verdict-col {
+  animation: fade-up-sm 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.verdict-col:nth-child(2) {
+  animation-delay: 50ms;
+}
+
+.verdict-col:nth-child(3) {
+  animation-delay: 100ms;
 }

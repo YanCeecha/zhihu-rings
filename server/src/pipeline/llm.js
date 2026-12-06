@@ -53,6 +53,15 @@ function compactYearBuckets(buckets, { perYear = 5, excerpt = 90 } = {}) {
 
 const STANCE_KEYS = ["support", "oppose", "conditional", "neutral"];
 
+function raceTimeout(promise, ms, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), Math.max(1000, ms));
+    timer.unref?.();
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 function clampShare(value) {
   const num = Number(value);
   if (!Number.isFinite(num)) return 0;
@@ -82,7 +91,7 @@ export async function synthesizeRings({ client, topic, buckets, onEvent = () => 
   const deadline = Date.now() + (Number(config.synthesisDeadlineMs) || 45000);
 
   for (const [index, chunk] of chunks.entries()) {
-    if (Date.now() > deadline) {
+    if (Date.now() + 2500 > deadline) {
       failures.push(`${chunk[0].year} 年之后：超出提炼时间预算，改用规则综合`);
       break;
     }
@@ -92,9 +101,14 @@ export async function synthesizeRings({ client, topic, buckets, onEvent = () => 
     let lastError = null;
     // 直答偶发返回与话题无关的内容；换一个批次编号重试一次通常就能绕过去
     for (let attempt = 0; attempt < 2 && !partial; attempt += 1) {
-      if (attempt > 0 && Date.now() > deadline) break;
+      const remaining = deadline - Date.now();
+      if (remaining < 2500) break;
       try {
-        partial = await synthesizeChunk({ client, topic, chunk, nonce: `${index + 1}-${attempt}-${Date.now() % 9973}` });
+        partial = await raceTimeout(
+          synthesizeChunk({ client, topic, chunk, nonce: `${index + 1}-${attempt}-${Date.now() % 9973}` }),
+          remaining,
+          "直答提炼超时"
+        );
       } catch (error) {
         lastError = error;
       }
@@ -104,18 +118,23 @@ export async function synthesizeRings({ client, topic, buckets, onEvent = () => 
       turningPoints.push(...partial.turningPoints);
       onEvent({ type: "synthesis_done", range, years: partial.years.length });
     } else {
-      // 整批失败时拆到单年重试（最多 3 年）：实测某些年份会稳定返回无关内容，拆开大多能恢复
+      // 整批失败时拆到单年重试（最多 2 年）：实测某些年份会稳定返回无关内容，拆开大多能恢复
       onEvent({ type: "synthesis_error", range, message: lastError?.message ?? "未知错误" });
       const recovered = [];
       for (const bucket of chunk.slice(0, 2)) {
-        if (Date.now() > deadline) break;
+        const remaining = deadline - Date.now();
+        if (remaining < 2500) break;
         try {
-          const single = await synthesizeChunk({
-            client,
-            topic,
-            chunk: [bucket],
-            nonce: `${bucket.year}-single`
-          });
+          const single = await raceTimeout(
+            synthesizeChunk({
+              client,
+              topic,
+              chunk: [bucket],
+              nonce: `${bucket.year}-single`
+            }),
+            remaining,
+            "单年提炼超时"
+          );
           years.push(...single.years);
           turningPoints.push(...single.turningPoints);
           recovered.push(bucket.year);
@@ -134,9 +153,18 @@ export async function synthesizeRings({ client, topic, buckets, onEvent = () => 
   }
 
   years.sort((a, b) => a.year - b.year);
+  const validYears = new Set(buckets.map((bucket) => bucket.year));
+  const uniqueTurning = [];
+  const seenTurning = new Set();
+  for (const point of turningPoints) {
+    if (!validYears.has(point.year) || seenTurning.has(point.year)) continue;
+    seenTurning.add(point.year);
+    uniqueTurning.push(point);
+  }
+  uniqueTurning.sort((a, b) => a.year - b.year);
   return {
     years,
-    turningPoints: turningPoints.slice(0, 3),
+    turningPoints: uniqueTurning.slice(-3),
     failures,
     summary: ""
   };
@@ -293,15 +321,8 @@ export async function synthesizeAdvice({ client, topic, years, turningPoints = [
     const remaining = deadline - Date.now();
     if (remaining < 2000) break;
 
-    // 直答客户端默认超时 120s，决策卡只是锦上添花，不能拖住整次生成
-    let timer;
-    const timeout = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error("决策卡生成超时")), remaining);
-      timer.unref?.();
-    });
-
     try {
-      const data = await Promise.race([
+      const data = await raceTimeout(
         client.answer({
           messages: [
             { role: "system", content: system },
@@ -309,16 +330,15 @@ export async function synthesizeAdvice({ client, topic, years, turningPoints = [
           ],
           model: config.zhidaModel
         }),
-        timeout
-      ]);
+        remaining,
+        "决策卡生成超时"
+      );
       const json = extractJson(data?.choices?.[0]?.message?.content ?? "");
       const normalized = normalizeAdvice({ topic, json });
       if (normalized) return normalized;
       lastError = new Error("直答返回的摘要里没有可用判断");
     } catch (error) {
       lastError = error;
-    } finally {
-      clearTimeout(timer);
     }
   }
 

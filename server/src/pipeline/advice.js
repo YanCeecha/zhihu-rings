@@ -62,9 +62,15 @@ export function ruleAdvice({ topic = "", years = [], turningPoints = [] }) {
   const firstShares = shareMap(first);
   const lastShares = shareMap(last);
 
-  // 1) 已经不成立的：早期的主流答案 + 份额塌掉的阵营（一个曾经的主流变成边缘，就是「论据过期」）
+  // 1) 已经不成立的：早期的主流答案（仅在主流立场切换或份额明显回落时纳入）+ 份额塌掉的阵营
   const expired = [];
-  if (list.length >= 3 && first.headline) {
+  const firstTop = earliest[0];
+  const lastTop = latest[0];
+  const firstTopDeclined =
+    firstTop &&
+    ((lastTop && lastTop.key !== firstTop.key) ||
+      (firstShares.get(firstTop.key) ?? 0) - (lastShares.get(firstTop.key) ?? 0) >= 0.15);
+  if (list.length >= 3 && first.headline && firstTopDeclined) {
     expired.push({
       text: `「${cut(first.headline, 24)}」`,
       note: `${first.year} 年的主流答案`,

@@ -1,12 +1,14 @@
-import { FormEvent } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import type { TopicGroup } from "../types";
 
 type Props = {
   value: string;
   onChange: (value: string) => void;
   onSubmit: (topic: string) => void;
+  onCancel?: () => void;
   topics: TopicGroup | null;
   loading: boolean;
+  elapsedSec?: number;
   progress: string[];
   error: string | null;
   dataSource?: string;
@@ -14,14 +16,24 @@ type Props = {
 
 const PROGRESS_FALLBACK = ["正在检索知乎站内与全网内容…"];
 
-export default function Landing({ value, onChange, onSubmit, topics, loading, progress, error }: Props) {
+export default function Landing({ value, onChange, onSubmit, onCancel, topics, loading, elapsedSec = 0, progress, error }: Props) {
+  const [compact, setCompact] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 640px)");
+    const onChangeMq = (event: MediaQueryListEvent) => setCompact(event.matches);
+    mq.addEventListener("change", onChangeMq);
+    return () => mq.removeEventListener("change", onChangeMq);
+  }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const topic = value.trim();
     if (topic) onSubmit(topic);
   };
 
-  const chips = [
+  const chips: Array<{ topic: string; hint: string; full?: string; kind: "curated" | "hot" }> = [
     ...(topics?.curated ?? []).map((entry) => ({ ...entry, kind: "curated" as const })),
     ...(topics?.hot ?? []).slice(0, 3).map((entry) => ({ ...entry, kind: "hot" as const }))
   ];
@@ -98,10 +110,15 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
         </svg>
       </div>
 
-      {/* 赛事官方的刘看山素材：站在首屏右下角打个招呼，让冷启动也有社区感 */}
-      <div className="landing-kanshan" aria-hidden="true">
-        <img src="/kanshan/kanshan-hello.gif" alt="" decoding="async" draggable={false} />
-      </div>
+      {/* 赛事官方的刘看山素材：站在首屏右下角打个招呼；窄屏不渲染避免无谓流量 */}
+      {!compact && (
+        <div className="landing-kanshan" aria-hidden="true">
+          <picture>
+            <source srcSet="/kanshan/kanshan-hello.webp" type="image/webp" />
+            <img src="/kanshan/kanshan-hello.gif" alt="" decoding="async" draggable={false} />
+          </picture>
+        </div>
+      )}
 
       <div className="landing-inner">
         <h1 className="landing-title">
@@ -152,8 +169,9 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
               type="button"
               className={`chip${chip.kind === "hot" ? " is-hot" : ""}`}
               onClick={() => {
-                onChange(chip.topic);
-                onSubmit(chip.topic);
+                const query = (chip.full ?? chip.topic).replace(/…$/, "");
+                onChange(query);
+                onSubmit(query);
               }}
               disabled={loading}
               title={chip.kind === "hot" ? chip.topic : chip.hint}
@@ -211,16 +229,29 @@ export default function Landing({ value, onChange, onSubmit, topics, loading, pr
                 </svg>
               </div>
               {/* 赛事提供的刘看山素材：等 20—40 秒时有人在旁边一起干活，比纯进度条更有人味 */}
-              <img
-                className="loading-kanshan"
-                src="/kanshan/kanshan-working.gif"
-                alt=""
-                aria-hidden="true"
-                decoding="async"
-                draggable={false}
-              />
+              <picture>
+                <source srcSet="/kanshan/kanshan-working.webp" type="image/webp" />
+                <img
+                  className="loading-kanshan"
+                  src="/kanshan/kanshan-working.gif"
+                  alt=""
+                  aria-hidden="true"
+                  decoding="async"
+                  draggable={false}
+                />
+              </picture>
             </div>
-            <p className="loading-line">{(progress.length ? progress : PROGRESS_FALLBACK)[progress.length - 1]}</p>
+            <p key={(progress.length ? progress : PROGRESS_FALLBACK)[progress.length - 1]} className="loading-line">
+              {(progress.length ? progress : PROGRESS_FALLBACK)[progress.length - 1]}
+            </p>
+            <div className="loading-meta">
+              {elapsedSec > 0 && <span className="loading-elapsed">已用 {elapsedSec}s</span>}
+              {onCancel && (
+                <button type="button" className="loading-cancel" onClick={onCancel}>
+                  取消
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -50,7 +50,8 @@ export function normalizeItem(raw, source) {
   const comments = Number(raw.CommentCount ?? 0);
   // 内容发表在「那一年」才算那一年声音，所以优先取 CreateTime，没有才退回 EditTime
   const time = Number(raw.CreateTime ?? raw.EditTime ?? 0);
-  const url = raw.Url ?? raw.OriginUrl ?? "";
+  const rawUrl = String(raw.Url ?? raw.OriginUrl ?? "").trim();
+  const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : "";
   // 来源以落地域名判定：全网搜索也会返回知乎站内内容，标签要如实
   const resolvedSource = /(^|\/\/|\.)zhihu\.com\//.test(url) || url.includes("zhihu.com") ? "zhihu" : source;
   return {

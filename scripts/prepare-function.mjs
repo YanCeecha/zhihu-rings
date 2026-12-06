@@ -111,6 +111,7 @@ fs.writeFileSync(
           envVariables: {
             DATA_SOURCE: "live",
             NO_SSE: "1",
+            CACHE_DIR: "/tmp/.cache",
             ZHIHU_ACCESS_SECRET: secret,
             ZHIDA_MODEL: "zhida-fast-1p5",
             ZHIDA_DUEL_MODEL: "zhida-thinking-1p5",

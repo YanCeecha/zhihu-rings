@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { bucketByYear, entropyConsensus, gramsFor, relevanceOf, ruleSynthesis, stanceOf } from "../src/pipeline/rings.js";
+import { bucketByYear, entropyConsensus, gramsFor, mergeAiYears, relevanceOf, ruleSynthesis, stanceOf } from "../src/pipeline/rings.js";
 import { extractJson } from "../src/pipeline/llm.js";
 
 const item = (overrides) => ({
@@ -110,4 +110,34 @@ test("ruleSynthesis：每年都有主张，阵营份额合计为 1", () => {
     assert.ok(year.stances.every((stance) => stance.evidence.length > 0), "每个阵营都应有证据");
   }
   assert.ok(result.summary.includes("2020"));
+});
+
+test("mergeAiYears：合并同一年重复的立场 key 并保留合法证据", () => {
+  const item1 = item({ id: "e1", title: "观点一", votes: 100, time: Date.UTC(2024, 5, 1) });
+  const item2 = item({ id: "e2", title: "观点二", votes: 80, time: Date.UTC(2024, 6, 1) });
+  const buckets = [{ year: 2024, items: [item1, item2] }];
+  const years = mergeAiYears({
+    buckets,
+    allItems: [item1, item2],
+    aiYears: [
+      {
+        year: 2024,
+        headline: "观点分化",
+        dominant: "中立声音较多",
+        stances: [
+          { key: "neutral", label: "中立A", share: 0.3, claim: "主张A", evidence: ["e1"] },
+          { key: "neutral", label: "中立B", share: 0.3, claim: "主张B", evidence: ["e2", "hallucinated"] },
+          { key: "support", label: "支持", share: 0.4, claim: "支持方", evidence: ["e1"] }
+        ]
+      }
+    ]
+  });
+  assert.equal(years.length, 1);
+  assert.equal(years[0].stances.length, 2, "同 key 的立场应合并，避免重复 key");
+  const neutral = years[0].stances.find((s) => s.key === "neutral");
+  assert.ok(Math.abs(neutral.share - 0.6) < 0.01);
+  assert.deepEqual(
+    neutral.evidence.map((e) => e.id),
+    ["e1", "e2"]
+  );
 });

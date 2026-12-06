@@ -47,12 +47,14 @@ export default function DanmakuLayer({ items, onSelect, paused = false }: Props)
   const [narrow, setNarrow] = useState(
     () => typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT
   );
+  const [vh, setVh] = useState(() => (typeof window !== "undefined" ? window.innerHeight : 800));
+  const [tabHidden, setTabHidden] = useState(() => typeof document !== "undefined" && document.hidden);
   const [reduceMotion, setReduceMotion] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 
   const layerRef = useRef<HTMLDivElement | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const loopRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   /** 每条轨道下一次可发车的时间戳（ms），保证同轨不重叠 */
   const nextFreeAtRef = useRef<number[]>([]);
@@ -66,13 +68,19 @@ export default function DanmakuLayer({ items, onSelect, paused = false }: Props)
   const trackCountRef = useRef(1);
 
   useEffect(() => {
-    const onResize = () => setNarrow(window.innerWidth < MOBILE_BREAKPOINT);
+    const onResize = () => {
+      setNarrow(window.innerWidth < MOBILE_BREAKPOINT);
+      setVh(window.innerHeight);
+    };
+    const onVisibility = () => setTabHidden(document.hidden);
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const onMotion = (event: MediaQueryListEvent) => setReduceMotion(event.matches);
     window.addEventListener("resize", onResize);
+    document.addEventListener("visibilitychange", onVisibility);
     motionQuery.addEventListener("change", onMotion);
     return () => {
       window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", onVisibility);
       motionQuery.removeEventListener("change", onMotion);
     };
   }, []);
@@ -81,10 +89,9 @@ export default function DanmakuLayer({ items, onSelect, paused = false }: Props)
 
   /** 按视口高度切轨道，上下各去掉 15% */
   const layout = useMemo(() => {
-    if (typeof window === "undefined") return { top: 0, tracks: 1 };
-    const usable = window.innerHeight * (1 - EDGE_RATIO * 2);
-    return { top: window.innerHeight * EDGE_RATIO, tracks: Math.max(1, Math.floor(usable / TRACK_HEIGHT)) };
-  }, [narrow, reduceMotion]);
+    const usable = vh * (1 - EDGE_RATIO * 2);
+    return { top: vh * EDGE_RATIO, tracks: Math.max(1, Math.floor(usable / TRACK_HEIGHT)) };
+  }, [vh]);
 
   useEffect(() => {
     trackCountRef.current = layout.tracks;
@@ -92,15 +99,13 @@ export default function DanmakuLayer({ items, onSelect, paused = false }: Props)
     lastOnTrackRef.current = new Array(layout.tracks).fill(null);
   }, [layout.tracks]);
 
-  /** 调度循环：到点就发一条，并把该轨道的 nextFreeAt 推到「上一条完全离开视口」之后 */
+  /** 调度循环：用低频定时器代替 60fps rAF 空转，标签页切到后台时自动暂停 */
   useEffect(() => {
-    if (disabled || paused) return;
+    if (disabled || paused || tabHidden) return;
 
-    let alive = true;
     const viewportWidth = () => window.innerWidth;
 
     const tick = () => {
-      if (!alive) return;
       const now = performance.now();
       const tracks = trackCountRef.current;
 
@@ -166,17 +171,15 @@ export default function DanmakuLayer({ items, onSelect, paused = false }: Props)
           timersRef.current.add(timer);
         }
       }
-
-      rafRef.current = requestAnimationFrame(tick);
     };
 
-    rafRef.current = requestAnimationFrame(tick);
+    tick();
+    loopRef.current = setInterval(tick, 300);
     return () => {
-      alive = false;
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
+      if (loopRef.current !== null) clearInterval(loopRef.current);
+      loopRef.current = null;
     };
-  }, [disabled, paused, items]);
+  }, [disabled, paused, tabHidden, items]);
 
   // 卸载 / 停用时清空所有定时器与在飞弹幕
   useEffect(() => {
@@ -190,7 +193,7 @@ export default function DanmakuLayer({ items, onSelect, paused = false }: Props)
     () => () => {
       timersRef.current.forEach((timer) => clearTimeout(timer));
       timersRef.current.clear();
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (loopRef.current !== null) clearInterval(loopRef.current);
     },
     []
   );

@@ -112,11 +112,12 @@ export function renderPoster({ result, year }) {
     })
     .join("\n    ");
 
+  const targetIndex = years.findIndex((entry) => entry.year === target.year);
   const ruler = years
     .map((entry, index) => {
       const radius = R0 + index * step;
       const isTarget = entry.year === target.year;
-      if (!isTarget && index % 2 === 1) return "";
+      if (!isTarget && (index % 2 === 1 || (Math.abs(index - targetIndex) === 1 && step < 26))) return "";
       return `<text x="${CX - MAX_R - 44}" y="${CY - radius + 6}" text-anchor="end" font-size="19" letter-spacing="1" fill="${
         isTarget ? "#E8B04B" : "rgba(244,239,230,0.42)"
       }" font-weight="${isTarget ? 700 : 400}">${entry.year}</text>`;

@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchHealth, fetchTopics, generateRings } from "./api";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CancelledError, fetchHealth, fetchTopics, generateRings } from "./api";
 import Landing from "./components/Landing";
 import DanmakuLayer from "./components/DanmakuLayer";
 import RingChart from "./components/RingChart";
 import DetailPanel from "./components/DetailPanel";
-import DuelModal from "./components/DuelModal";
 import VerdictBar from "./components/VerdictBar";
-import ShareCard from "./components/ShareCard";
 import AuthButton from "./components/AuthButton";
 import ThemeToggle from "./components/ThemeToggle";
 import type { AuthState } from "./components/AuthButton";
 import type { ProgressEvent, RingResult, TopicGroup } from "./types";
+
+const DuelModal = lazy(() => import("./components/DuelModal"));
+const ShareCard = lazy(() => import("./components/ShareCard"));
 
 function describe(event: ProgressEvent): string | null {
   switch (event.type) {
@@ -49,10 +50,14 @@ export default function App() {
   const [topic, setTopic] = useState("");
   const [result, setResult] = useState<RingResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [progress, setProgress] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [topics, setTopics] = useState<TopicGroup | null>(null);
   const [health, setHealth] = useState<{ dataSource: string; streaming?: boolean } | null>(null);
+  const [healthReady, setHealthReady] = useState(false);
+  const deepLinkRanRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [selectedStance, setSelectedStance] = useState<string | null>(null);
   const [duelOpen, setDuelOpen] = useState(false);
@@ -97,17 +102,62 @@ export default function App() {
 
   useEffect(() => {
     fetchTopics().then(setTopics).catch(() => setTopics(null));
-    fetchHealth().then(setHealth).catch(() => setHealth(null));
+    fetchHealth()
+      .then(setHealth)
+      .catch(() => setHealth(null))
+      .finally(() => setHealthReady(true));
   }, []);
 
-  const run = useCallback(async (nextTopic: string) => {
+  // 弹窗打开时锁定背景滚动
+  useEffect(() => {
+    if (!duelOpen && !shareOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [duelOpen, shareOpen]);
+
+  // 非流式（云函数）模式下提供阶段节奏提示 + 耗时秒数，避免等待 20-50s 时像卡死
+  useEffect(() => {
+    if (!loading) {
+      setElapsedSec(0);
+      return;
+    }
+    const started = Date.now();
+    const tick = setInterval(() => {
+      const sec = Math.floor((Date.now() - started) / 1000);
+      setElapsedSec(sec);
+      if (health?.streaming === false) {
+        if (sec === 8) {
+          setProgress(["已按年份切好时间窗，知乎直答正在提炼每年的主流答案与阵营…"]);
+        } else if (sec === 22) {
+          setProgress(["正在计算共识度曲线并生成「今年还怎么用」决策卡…"]);
+        } else if (sec === 38) {
+          setProgress(["快好了，正在装配年轮与原文证据链…"]);
+        }
+      }
+    }, 1000);
+    return () => clearInterval(tick);
+  }, [loading, health?.streaming]);
+
+  const cancelRun = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(false);
+  }, []);
+
+  const run = useCallback(async (nextTopic: string, { pushHistory = true }: { pushHistory?: boolean } = {}) => {
     const trimmed = nextTopic.trim().slice(0, 40);
     if (!trimmed) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     setError(null);
     setProgress([
       health?.streaming === false
-        ? "云函数模式下一次性生成，约 20—40 秒，请不要关闭页面…"
+        ? "正在逐年检索最近十年的知乎回答与全网观点…"
         : "正在检索知乎站内与全网内容…"
     ]);
     try {
@@ -117,8 +167,9 @@ export default function App() {
           const line = describe(event);
           if (line) setProgress((previous) => (previous[previous.length - 1] === line ? previous : [...previous, line]));
         },
-        { streaming: health?.streaming !== false }
+        { streaming: health?.streaming !== false, signal: controller.signal }
       );
+      if (controller.signal.aborted) return;
       // 没有任何年份内容时不要切到年轮页（那里会是一整屏空白），留在落地页说清楚
       if (!data.years?.length) {
         throw new Error("这个话题没找到带时间的内容，换一个更常见的说法试试（例如「考研值得吗」）");
@@ -128,6 +179,16 @@ export default function App() {
       setSelectedYear(data.years[data.years.length - 1]?.year ?? null);
       setSelectedStance(null);
       setView("rings");
+      try {
+        const nextUrl = new URL(window.location.href);
+        if (nextUrl.searchParams.get("topic") !== trimmed) {
+          nextUrl.searchParams.set("topic", trimmed);
+          if (pushHistory) window.history.pushState({ topic: trimmed }, "", nextUrl.toString());
+          else window.history.replaceState({ topic: trimmed }, "", nextUrl.toString());
+        }
+      } catch {
+        /* 忽略 */
+      }
       if (new URLSearchParams(window.location.search).get("duel") === "1") setDuelOpen(true);
       try {
         const key = "rings:recent";
@@ -138,20 +199,55 @@ export default function App() {
         /* 隐私模式下 localStorage 不可用，忽略即可 */
       }
     } catch (err) {
+      if (err instanceof CancelledError) return;
       setError(err instanceof Error ? err.message : "生成失败，请换一个话题再试");
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setLoading(false);
+      }
     }
   }, [health?.streaming]);
 
-  // 深链：/?topic=xxx 直接生成并展示年轮，方便分享与评委直接打开
+  // 深链：/?topic=xxx 直接生成并展示年轮，等待 health 就绪后再发请求，避免先 SSE 后 JSON 双重请求
   useEffect(() => {
+    if (!healthReady || deepLinkRanRef.current) return;
     const preset = new URLSearchParams(window.location.search).get("topic");
     if (preset && preset.trim()) {
+      deepLinkRanRef.current = true;
       setInput(preset.trim());
-      void run(preset);
+      void run(preset, { pushHistory: false });
     }
-  }, [run]);
+  }, [healthReady, run]);
+
+  // 浏览器前进/后退：回到无 topic 的 URL 时切回首屏，回到旧 topic 时重新加载
+  useEffect(() => {
+    const onPopState = () => {
+      const nextTopic = new URLSearchParams(window.location.search).get("topic")?.trim();
+      if (!nextTopic) {
+        abortRef.current?.abort();
+        setView("landing");
+      } else if (nextTopic !== topic) {
+        setInput(nextTopic);
+        void run(nextTopic, { pushHistory: false });
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [topic, run]);
+
+  const goLanding = useCallback(() => {
+    setView("landing");
+    try {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.delete("topic");
+      nextUrl.searchParams.delete("verdict");
+      nextUrl.searchParams.delete("duel");
+      window.history.pushState(null, "", nextUrl.toString());
+    } catch {
+      /* 忽略 */
+    }
+  }, []);
 
   const years = result?.years ?? [];
   const currentIndex = useMemo(
@@ -159,6 +255,28 @@ export default function App() {
     [years, selectedYear]
   );
   const currentYear = years[currentIndex];
+
+  // 键盘 ← / →（或 ↑ / ↓）逐年切换年轮，演示时比鼠标点细环更稳
+  useEffect(() => {
+    if (view !== "rings" || duelOpen || shareOpen || years.length < 2) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const prev = Math.max(0, currentIndex - 1);
+        setSelectedYear(years[prev].year);
+        setSelectedStance(null);
+      } else if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+        event.preventDefault();
+        const next = Math.min(years.length - 1, currentIndex + 1);
+        setSelectedYear(years[next].year);
+        setSelectedStance(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [view, duelOpen, shareOpen, years, currentIndex]);
 
   const warnings = useMemo(() => {
     if (!result) return [];
@@ -195,8 +313,10 @@ export default function App() {
             value={input}
             onChange={setInput}
             onSubmit={run}
+            onCancel={cancelRun}
             topics={topics}
             loading={loading}
+            elapsedSec={elapsedSec}
             progress={progress}
             error={error}
             dataSource={health?.dataSource}
@@ -207,7 +327,7 @@ export default function App() {
       {view === "rings" && result && currentYear && (
         <>
           <header className="topbar">
-            <button type="button" className="brand" onClick={() => setView("landing")}>
+            <button type="button" className="brand" onClick={goLanding}>
               <span className="brand-mark" aria-hidden="true">
                 <svg viewBox="0 0 32 32" fill="none">
                   <circle cx="16" cy="16" r="13" stroke="currentColor" strokeWidth="1.2" opacity="0.5" />
@@ -233,7 +353,7 @@ export default function App() {
               <button type="button" className="button button-ghost" onClick={() => setShareOpen(true)}>
                 分享卡
               </button>
-              <button type="button" className="button button-ghost" onClick={() => setView("landing")}>
+              <button type="button" className="button button-ghost" onClick={goLanding}>
                 换个话题
               </button>
             </div>
@@ -287,21 +407,27 @@ export default function App() {
             }}
           />
 
-          <DuelModal
-            open={duelOpen}
-            topic={result.topic}
-            years={result.years}
-            initialA={result.fromYear}
-            initialB={result.toYear}
-            onClose={() => setDuelOpen(false)}
-          />
+          <Suspense fallback={null}>
+            {duelOpen && (
+              <DuelModal
+                open={duelOpen}
+                topic={result.topic}
+                years={result.years}
+                initialA={result.fromYear}
+                initialB={result.toYear}
+                onClose={() => setDuelOpen(false)}
+              />
+            )}
 
-          <ShareCard
-            open={shareOpen}
-            topic={result.topic}
-            year={selectedYear}
-            onClose={() => setShareOpen(false)}
-          />
+            {shareOpen && (
+              <ShareCard
+                open={shareOpen}
+                topic={result.topic}
+                year={selectedYear}
+                onClose={() => setShareOpen(false)}
+              />
+            )}
+          </Suspense>
         </>
       )}
     </div>

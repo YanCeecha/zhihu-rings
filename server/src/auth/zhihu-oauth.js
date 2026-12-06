@@ -20,11 +20,19 @@ const TOKEN_URL = "https://openapi.zhihu.com/access_token";
 const PROFILE_URL = "https://openapi.zhihu.com/user";
 
 const sessions = new Map();
-const pendingStates = new Map();
+const usedStates = new Map();
 
 export const SESSION_COOKIE = "rings_sid";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12;
 const STATE_TTL_MS = 1000 * 60 * 10;
+
+function pruneExpired(map, now = Date.now()) {
+  if (map.size < 200) return;
+  for (const [key, entry] of map) {
+    const exp = typeof entry === "number" ? entry : entry?.expiresAt;
+    if (!exp || exp < now) map.delete(key);
+  }
+}
 
 export function oauthConfigured() {
   return Boolean(config.oauth.appId && config.oauth.appKey);
@@ -39,8 +47,7 @@ export function oauthStatus() {
 }
 
 export function startAuthorization() {
-  const state = crypto.randomBytes(16).toString("hex");
-  pendingStates.set(state, Date.now() + STATE_TTL_MS);
+  const state = signToken({ n: crypto.randomBytes(12).toString("hex"), e: Date.now() + STATE_TTL_MS });
 
   if (config.oauth.mock) {
     // 本地联调：绕过知乎授权页，直接回到自己的回调，验证会话与页面逻辑
@@ -56,19 +63,23 @@ export function startAuthorization() {
   return `${AUTHORIZE_URL}?${params.toString()}`;
 }
 
-/** 回调里的 state 只在平台回传时校验；未回传时按协议现状跳过（不能因此当成强 CSRF 防护） */
+/**
+ * 回调里的 state 只在平台回传时校验；未回传时按协议现状跳过（不能因此当成强 CSRF 防护）。
+ * 使用 HMAC 签名无状态令牌，确保 CloudBase 多实例分发 /start 与 /callback 时也能跨实例验证。
+ */
 export function verifyState(state) {
   if (!state) return { ok: true, checked: false };
-  const expiresAt = pendingStates.get(state);
-  if (!expiresAt) return { ok: false, checked: true };
-  pendingStates.delete(state);
-  if (expiresAt < Date.now()) return { ok: false, checked: true };
+  const payload = verifyToken(state);
+  if (!payload || !payload.n) return { ok: false, checked: true };
+  if (usedStates.has(state)) return { ok: false, checked: true };
+  pruneExpired(usedStates);
+  usedStates.set(state, payload.e);
   return { ok: true, checked: true };
 }
 
-function parseUidLosslessly(text) {
+export function parseUidLosslessly(text) {
   // uid 是 int64，直接 JSON.parse 会丢精度：先把 uid 数字转成字符串再解析
-  const safe = text.replace(/"uid"\s*:\s*(\d{6,})/g, '"uid":"$1"');
+  const safe = String(text ?? "").replace(/"uid"\s*:\s*(\d{6,})/g, '"uid":"$1"');
   return JSON.parse(safe);
 }
 
@@ -121,7 +132,12 @@ export async function fetchProfile(accessToken) {
   });
   const text = await response.text();
   if (!response.ok) throw new Error(`获取知乎用户信息失败（HTTP ${response.status}）`);
-  const profile = parseUidLosslessly(text);
+  let profile;
+  try {
+    profile = parseUidLosslessly(text);
+  } catch {
+    throw new Error("知乎用户信息格式异常");
+  }
   if (!profile?.uid && !profile?.hash_id) throw new Error("知乎用户信息缺少有效标识");
   return profile;
 }
@@ -142,15 +158,15 @@ function b64url(input) {
  * 现在任何实例都能靠签名自证 Cookie，Map 只用来统计活跃会话数。
  * 代价：退出登录靠清 Cookie，token 无法服务端吊销（Demo 场景可接受；token 不放进 Cookie）。
  */
-function signSession(payload) {
+function signToken(payload) {
   const body = b64url(JSON.stringify(payload));
   const mac = crypto.createHmac("sha256", sessionSecret()).update(body).digest("base64url");
   return `${body}.${mac}`;
 }
 
-function verifySession(sid) {
-  if (!sid || !sid.includes(".")) return null;
-  const [body, mac] = sid.split(".");
+function verifyToken(token) {
+  if (!token || !token.includes(".")) return null;
+  const [body, mac] = token.split(".");
   if (!body || !mac) return null;
   const expected = crypto.createHmac("sha256", sessionSecret()).update(body).digest("base64url");
   const a = Buffer.from(mac);
@@ -175,8 +191,9 @@ export function createSession({ token, profile }) {
     },
     e: Date.now() + SESSION_TTL_MS
   };
-  const sid = signSession(payload);
+  const sid = signToken(payload);
   // 只是本地统计与「同实例快速命中」，不作为唯一真源
+  pruneExpired(sessions);
   sessions.set(sid, { token, user: payload.u, expiresAt: payload.e });
   return sid;
 }
@@ -191,8 +208,9 @@ export function getSession(sid) {
     }
     return cached;
   }
-  const payload = verifySession(sid);
-  if (!payload) return null;
+  const payload = verifyToken(sid);
+  if (!payload || !payload.u) return null;
+  pruneExpired(sessions);
   const session = { token: "", user: payload.u, expiresAt: payload.e };
   sessions.set(sid, session);
   return session;

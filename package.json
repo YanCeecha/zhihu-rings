@@ -17,8 +17,8 @@
     "prewarm": "node scripts/prewarm.mjs",
     "oauth:setup": "node scripts/oauth-setup.mjs",
     "oauth:check": "node scripts/check-oauth.mjs",
-    "test": "node --test server/test/pipeline.test.mjs server/test/advice.test.mjs",
-    "lint": "node --check server/src/index.js"
+    "test": "node --test server/test/*.test.mjs",
+    "lint": "node --check server/src/index.js server/src/app.js server/src/config.js server/src/cache.js server/src/auth/zhihu-oauth.js server/src/zhihu/http.js server/src/zhihu/mock.js server/src/pipeline/rings.js server/src/pipeline/advice.js server/src/pipeline/llm.js server/src/pipeline/poster.js && npx --workspace web tsc --noEmit"
   },
   "engines": {
     "node": ">=20"
