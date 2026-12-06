@@ -6,6 +6,7 @@ import RingChart from "./components/RingChart";
 import DetailPanel from "./components/DetailPanel";
 import VerdictBar from "./components/VerdictBar";
 import AuthButton from "./components/AuthButton";
+import LoginModal from "./components/LoginModal";
 import ThemeToggle from "./components/ThemeToggle";
 import type { AuthState } from "./components/AuthButton";
 import type { ProgressEvent, RingResult, TopicGroup } from "./types";
@@ -62,6 +63,7 @@ export default function App() {
   const [selectedStance, setSelectedStance] = useState<string | null>(null);
   const [duelOpen, setDuelOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [loginPromptTopic, setLoginPromptTopic] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [theme, setTheme] = useState<"dark" | "amber">(() => {
     const preset = new URLSearchParams(window.location.search).get("theme");
@@ -110,13 +112,13 @@ export default function App() {
 
   // 弹窗打开时锁定背景滚动
   useEffect(() => {
-    if (!duelOpen && !shareOpen) return;
+    if (!duelOpen && !shareOpen && !loginPromptTopic) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [duelOpen, shareOpen]);
+  }, [duelOpen, shareOpen, loginPromptTopic]);
 
   // 非流式（云函数）模式下提供阶段节奏提示 + 耗时秒数，避免等待 20-50s 时像卡死
   useEffect(() => {
@@ -209,16 +211,74 @@ export default function App() {
     }
   }, [health?.streaming]);
 
-  // 深链：/?topic=xxx 直接生成并展示年轮，等待 health 就绪后再发请求，避免先 SSE 后 JSON 双重请求
+  // 深链：/?topic=xxx 直接生成并展示年轮；或 OAuth 登录回跳后自动续跑之前输入的话题
   useEffect(() => {
     if (!healthReady || deepLinkRanRef.current) return;
-    const preset = new URLSearchParams(window.location.search).get("topic");
+    const params = new URLSearchParams(window.location.search);
+    const preset = params.get("topic");
     if (preset && preset.trim()) {
       deepLinkRanRef.current = true;
       setInput(preset.trim());
       void run(preset, { pushHistory: false });
+      return;
+    }
+    if (params.get("login") === "ok") {
+      try {
+        const pending = window.sessionStorage.getItem("rings:pendingTopic");
+        if (pending && pending.trim()) {
+          window.sessionStorage.removeItem("rings:pendingTopic");
+          deepLinkRanRef.current = true;
+          setInput(pending.trim());
+          void run(pending.trim(), { pushHistory: true });
+        }
+      } catch {
+        /* 隐私模式忽略 */
+      }
     }
   }, [healthReady, run]);
+
+  /** 用户主动发起提问：若已启用 OAuth 且未登录（也未选过游客继续），先弹出登录引导 */
+  const requestRun = useCallback(
+    (nextTopic: string) => {
+      const trimmed = nextTopic.trim().slice(0, 40);
+      if (!trimmed) return;
+      const oauthEnabled = Boolean(auth && (auth.configured || auth.mock));
+      let guestSkipped = false;
+      try {
+        guestSkipped = window.sessionStorage.getItem("rings:guestSkipped") === "1";
+      } catch {
+        guestSkipped = false;
+      }
+      if (oauthEnabled && !auth?.loggedIn && !guestSkipped) {
+        setLoginPromptTopic(trimmed);
+        return;
+      }
+      void run(trimmed);
+    },
+    [auth, run]
+  );
+
+  const handleOAuthRedirect = useCallback(() => {
+    if (loginPromptTopic) {
+      try {
+        window.sessionStorage.setItem("rings:pendingTopic", loginPromptTopic);
+      } catch {
+        /* 忽略 */
+      }
+    }
+    window.location.href = "/api/auth/zhihu/start";
+  }, [loginPromptTopic]);
+
+  const handleContinueGuest = useCallback(() => {
+    const target = loginPromptTopic;
+    setLoginPromptTopic(null);
+    try {
+      window.sessionStorage.setItem("rings:guestSkipped", "1");
+    } catch {
+      /* 忽略 */
+    }
+    if (target) void run(target);
+  }, [loginPromptTopic, run]);
 
   // 浏览器前进/后退：回到无 topic 的 URL 时切回首屏，回到旧 topic 时重新加载
   useEffect(() => {
@@ -301,18 +361,18 @@ export default function App() {
           {/* 热榜弹幕：点一条就直接生成那个话题的年轮 */}
           <DanmakuLayer
             items={topics?.hot ?? []}
-            paused={loading}
+            paused={loading || Boolean(loginPromptTopic)}
             onSelect={(item) => {
               // 热榜标题在服务端被截断过，检索要用完整标题，别把「…」带进搜索
               const query = (item.full ?? item.topic).replace(/…$/, "");
               setInput(query);
-              void run(query);
+              requestRun(query);
             }}
           />
           <Landing
             value={input}
             onChange={setInput}
-            onSubmit={run}
+            onSubmit={requestRun}
             onCancel={cancelRun}
             topics={topics}
             loading={loading}
@@ -320,6 +380,13 @@ export default function App() {
             progress={progress}
             error={error}
             dataSource={health?.dataSource}
+          />
+          <LoginModal
+            open={Boolean(loginPromptTopic)}
+            topic={loginPromptTopic ?? ""}
+            onLogin={handleOAuthRedirect}
+            onContinueGuest={handleContinueGuest}
+            onClose={() => setLoginPromptTopic(null)}
           />
         </>
       )}

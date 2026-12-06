@@ -3111,3 +3111,118 @@ select {
 .verdict-col:nth-child(3) {
   animation-delay: 100ms;
 }
+
+/* ============================== 未登录提问时的 OAuth 引导弹窗 ============================== */
+
+.login-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(4, 5, 8, 0.78);
+  backdrop-filter: blur(14px);
+  animation: fade 0.22s ease;
+}
+
+.login-panel {
+  position: relative;
+  width: min(440px, 100%);
+  padding: 34px 30px 28px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(180deg, #161820, #0c0d12);
+  box-shadow: 0 40px 120px -40px rgba(0, 0, 0, 0.95);
+  text-align: center;
+  animation: rise 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.login-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+.login-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  color: var(--amber);
+}
+
+.login-mark svg {
+  width: 48px;
+  height: 48px;
+}
+
+.login-title {
+  margin: 10px 0 12px;
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.login-desc {
+  margin: 0 0 24px;
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+
+.login-desc strong {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.login-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.login-cta {
+  width: 100%;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1a1204;
+  background: linear-gradient(135deg, var(--amber-2), var(--amber));
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.login-cta:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px -14px rgba(232, 176, 75, 0.85);
+}
+
+.login-guest {
+  font-size: 12.5px;
+  color: var(--muted);
+  padding: 6px 12px;
+  transition: color 0.18s ease;
+}
+
+.login-guest:hover {
+  color: var(--ink-2);
+}
+
+:root[data-theme="amber"] .login-overlay {
+  background: rgba(243, 230, 205, 0.8);
+}
+
+:root[data-theme="amber"] .login-panel {
+  background: linear-gradient(180deg, #fdf6e8, #f6ecd8);
+  border-color: rgba(74, 50, 24, 0.2);
+  box-shadow: 0 30px 90px -36px rgba(74, 50, 24, 0.35);
+}
